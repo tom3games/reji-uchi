@@ -53,7 +53,7 @@ function advance(dt) {
 
 // ---------- 状態 ----------
 const G = {
-  st: 'title', ph: '', left: DUR, t0: 0, idx: 0, cust: null, queue: [], D: {}, picked: [], drag: null,
+  st: 'title', ph: '', left: DUR, t0: 0, idx: 0, line: 2, cust: null, queue: [], D: {}, picked: [], drag: null,
   stats: null, lv: 0, tut: store.get('ru_tut', 0), seen: store.get('ru_seen', []), best: store.get('ru_best', null),
 }
 function newStats() { return { served: 0, ok: 0, missN: 0, missV: 0, wrong: 0, sales: 0, changeOk: 0, leaves: 0, caught: 0, pts: 0, combo: 0, maxCombo: 0, unfinished: 0, angry: 0, expected: 0, start: 0 } }
@@ -125,11 +125,11 @@ function draw() {
   } else { cx.fillStyle = '#0b0e0f'; cx.fillRect(0, 0, W, sceneH) }
   const ch = sceneH * 1.04, cw = ch * 896 / 1344
   // 行列（次の客たち）
-  const q = G.st === 'title' ? TITLE_Q : G.queue.slice(0, 3)
+  const q = G.st === 'title' ? TITLE_Q : G.queue.slice(0, G.line)
   q.forEach((c, i) => {
     const d = dark(c.k || c); if (!d) return
-    const sc = 0.5 - i * 0.07, h = ch * sc, w = h * 896 / 1344
-    const x = W / 2 + (i % 2 ? -1 : 1) * W * (0.2 + i * 0.06) - w / 2, y = sceneH - h * 0.9 - sceneH * (0.13 + i * 0.035)
+    const sc = 0.5 - i * 0.06, h = ch * sc, w = h * 896 / 1344
+    const x = W / 2 + (i % 2 ? -1 : 1) * W * (0.2 + i * 0.045) - w / 2, y = sceneH - h * 0.9 - sceneH * (0.13 + i * 0.03)
     cx.globalAlpha = 0.9; cx.drawImage(d, x, y, w, h); cx.globalAlpha = 1
   })
   // 今の客
@@ -175,18 +175,24 @@ function makeQueue() {
   const i0 = q.findIndex(c => c.p === 'kind' || c.p === 'plain'); if (i0 > 0) q.unshift(q.splice(i0, 1)[0])
   return q
 }
-function itemsFor(idx) {
+function itemsFor(idx, rush) {
   const lv = idx < 2 ? 0 : idx < 5 ? 1 : 2
-  const n = idx === 0 ? 2 : idx < 3 ? 3 : idx < 5 ? 3 + Math.floor(rnd() * 2) : 4 + Math.floor(rnd() * 3)
+  let n = idx === 0 ? 2 : idx < 3 ? 3 : idx < 5 ? 3 + Math.floor(rnd() * 2) : 4 + Math.floor(rnd() * 3)
+  // 終電の後に並ぶ人は、飲み物とおにぎりくらいをさっと買う
+  if (rush) n = 2 + Math.floor(rnd() * 2)
   const pool = ITEMS.filter(i => i.lv <= lv)
   const out = []
   for (let i = 0; i < n; i++) out.push(pick(pool))
   return out
 }
 const ceilTo = (v, u) => Math.ceil(v / u) * u
+let PAYADJ = 0
 function payFor(total, def, idx) {
+  PAYADJ = 0
   if (total <= 0) return 0
   let style = def.pay
+  // 3人目からは、お釣りをきりよくしたくて端数を足して出す人が増える（怒りっぽい人はしない）
+  if (idx >= 2 && ['next', 'mid', 'big'].includes(style) && def.p !== 'angry' && rnd() < 0.4) style = 'adjust'
   if (idx < 2 && style !== 'exact' && style !== 'coins' && style !== 'leaf') style = 'next'
   if (idx < 5 && style === 'big') style = 'mid'
   if (style === 'leaf') return 10000
@@ -195,10 +201,13 @@ function payFor(total, def, idx) {
   if (style === 'big') return total < 10000 ? 10000 : ceilTo(total, 1000)
   if (style === 'mid') { const b = total < 2000 && rnd() < 0.5 ? 2000 : total < 5000 ? 5000 : 10000; return Math.max(b, ceilTo(total, 1000)) }
   if (style === 'adjust') {
-    const base = ceilTo(total, 1000) === total ? total : ceilTo(total, 1000)
-    const r = rnd(); if (total % 100 && r < 0.6) return base + total % 100
-    if (total % 10 && r < 0.85) return base + total % 10
-    return base
+    const base = ceilTo(total, 1000)
+    const r = rnd(); let add = 0
+    if (total % 50 && r < 0.45) add = total % 50
+    else if (total % 100 && r < 0.75) add = total % 100
+    else if (total % 10 && r < 0.92) add = total % 10
+    if (base === total) add = 0
+    PAYADJ = add; return base + add
   }
   // next: 次の千円
   return total % 1000 === 0 ? total : ceilTo(total, 1000)
@@ -213,8 +222,9 @@ function piecesOf(amount, style) {
 function newCustomer() {
   if (!G.queue.length) G.queue = makeQueue()
   const def = G.queue.shift()
-  const items = itemsFor(G.idx).map((d, i) => ({ ...d, i, state: 'basket', scanned: false, x: 0, y: 0, w: 0, h: 0, el: null }))
-  const c = { def, img: def.k, items, total: 0, n: 0, t0: CLK, mood: 0, extra: 0, said: 0, ax: 1, leaving: false, wrong: false, checked: false, pay: 0, pieces: [], due: 0 }
+  const rush = G.line > 2
+  const items = itemsFor(G.idx, rush).map((d, i) => ({ ...d, i, state: 'basket', scanned: false, x: 0, y: 0, w: 0, h: 0, el: null }))
+  const c = { def, rush, img: def.k, items, total: 0, n: 0, t0: CLK, mood: 0, extra: 0, said: 0, ax: 1, leaving: false, wrong: false, checked: false, pay: 0, pieces: [], due: 0 }
   G.cust = c
   if (!G.seen.includes(def.k)) { G.seen.push(def.k); store.set('ru_seen', G.seen) }
   Snd.sfx('door')
@@ -342,13 +352,14 @@ function checkout() {
     later(1.0, () => finish(c, 0, true))
     return
   }
-  c.pay = payFor(c.total, c.def, G.idx); c.pieces = piecesOf(c.pay, c.def.pay); c.due = c.pay - c.total
+  c.pay = payFor(c.total, c.def, G.idx); c.adj = PAYADJ; c.pieces = piecesOf(c.pay, c.def.pay); c.due = c.pay - c.total
   const wait = c.def.search ? 2.2 : 0.55
   if (c.def.search) { c.img = c.def.search; say(c, SAY.search, false); Snd.sfx('fumble') }
   later(wait, () => {
     if (G.cust !== c || G.ph !== 'pay') return
     if (c.def.search) c.img = c.def.k
     showCarton(c); Snd.sfx('recv')
+    if (c.adj) say(c, SAY.adjust(c.adj), false)
     later(0.45, () => { if (G.cust === c && G.ph === 'pay') openDrawer(c) })
   })
 }
@@ -464,6 +475,20 @@ function hand() {
   if (given > c.due) say(c, SAY.pocket, false)
   finish(c, given, false)
 }
+// ---------- 終電のあとの行列 ----------
+const RUSH_AT = 52
+function rush() {
+  G.rushDone = true
+  const r = $('rush'); r.firstChild.textContent = L(UI.rush); r.lastChild.textContent = L(UI.rushSub)
+  r.hidden = false; r.style.animation = 'none'; void r.offsetWidth; r.style.animation = ''
+  Snd.sfx('door')
+  ;[0.35, 0.8, 1.25].forEach(t => later(t, () => { if (G.st !== 'play') return; G.line = Math.min(5, G.line + 1); lineUI(); Snd.sfx('door') }))
+  later(2.6, () => { r.hidden = true })
+}
+function lineUI() {
+  const el = $('sLine'); if (!el) return
+  el.lastChild.textContent = G.st === 'play' ? G.line : 0; el.classList.toggle('hot', G.line > 2)
+}
 // 会計を確定してお金を動かす
 function finish(c, given, noPay) {
   const s = G.stats
@@ -481,6 +506,8 @@ function finish(c, given, noPay) {
   const perfect = !c.missN && !c.wrong && exact && !noPay
   if (perfect) s.ok++
   let pts = 100
+  // 端数を足してくれた人に、最少の枚数で返せたら少し上乗せ
+  if (perfect && c.adj && G.picked.length === (window.reji.plan(c.due) || []).length) { pts += 30; s.smart = (s.smart || 0) + 1 }
   if (c.missN) pts -= 45
   if (c.wrong) pts -= 35
   if (!exact) pts -= 40
@@ -504,6 +531,8 @@ function leave(c) {
     if (G.cust !== c) return
     $('items').innerHTML = ''; hideBubble()
     G.idx++
+    if (G.line > 2) G.line--
+    lineUI()
     if (G.st === 'play' && G.left > 0) newCustomer(); else G.cust = null
   })
 }
@@ -537,7 +566,7 @@ function update(dt) {
     else c.ax = Math.max(0, c.ax - dt * 4.5)
     // 機嫌
     if (G.st === 'play' && ['scan', 'pay', 'change', 'hand'].includes(G.ph)) {
-      const p = PERSONA[c.def.p], lim = (3.5 + 2.0 * c.items.length) * p.mul
+      const p = PERSONA[c.def.p], lim = (3.5 + 2.0 * c.items.length) * p.mul * Math.max(0.6, 1 - 0.1 * (G.line - 2))
       const el = CLK - c.t0, base = el > lim ? 3 : el > lim * 0.66 ? 2 : el > lim * 0.33 ? 1 : 0
       const m = Math.min(3, base + c.extra)
       if (m > c.mood) {
@@ -555,6 +584,7 @@ function update(dt) {
   if (G.st === 'play') {
     G.left = DUR - (CLK - G.t0)
     updateClock()
+    if (!G.rushDone && G.left <= RUSH_AT) rush()
     if (G.left <= 0) timeUp()
   }
 }
@@ -601,16 +631,16 @@ function tutFrame() {
 function startGame(sd) {
   seed = sd != null ? sd : (Date.now() ^ (Math.random() * 1e9)) | 0
   Snd.init(); Snd.setTrack('play')
-  G.st = 'play'; G.idx = 0; G.queue = makeQueue(); G.D = { ...START_DRAWER }; G.picked = []; G.drag = null
+  G.st = 'play'; G.idx = 0; G.line = 2; G.rushDone = false; G.queue = makeQueue(); G.D = { ...START_DRAWER }; G.picked = []; G.drag = null
   G.stats = newStats(); G.stats.start = sumD(G.D); G.t0 = CLK; G.left = DUR; timers.length = 0
   $('vTitle').hidden = true; $('titleItems').hidden = true; $('vEnd').hidden = true; $('vPlay').hidden = false
   $('closing').hidden = true; $('stamp').hidden = true; $('drawer').classList.remove('open'); $('carton').hidden = true
   $('bLang').hidden = true; $('langMenu').hidden = true
-  hideBubble(); layout(); updateClock(); newCustomer()
+  hideBubble(); $('rush').hidden = true; layout(); updateClock(); lineUI(); newCustomer()
 }
 function timeUp() {
   if (G.st !== 'play') return
-  G.st = 'over'; G.left = 0; updateClock()
+  G.st = 'over'; G.left = 0; updateClock(); $('rush').hidden = true
   cancelDrag(); hideTut()
   const c = G.cust
   if (c && !c.leaving && !c.done && G.ph !== 'leave') {
@@ -708,7 +738,7 @@ function applyLang() {
   $('tTag').textContent = L(UI.tag); $('tTitle').innerHTML = `${L(UI.titleA)}<span>${L(UI.titleB)}</span>`; $('tSub').textContent = L(UI.sub)
   $('bStart').textContent = L(UI.start); $('bHow').setAttribute('aria-label', L(UI.how))
   $('hT').textContent = L(UI.how); ['how1', 'how2', 'how3', 'how4', 'how5'].forEach((k, i) => { $('h' + (i + 1)).textContent = L(UI[k]) }); $('hClose').textContent = L(UI.close)
-  $('sServed').firstChild.textContent = L(UI.served); $('sSales').firstChild.textContent = L(UI.sales); $('combo').firstChild.textContent = L(UI.combo)
+  $('sServed').firstChild.textContent = L(UI.served); $('sSales').firstChild.textContent = L(UI.sales); $('combo').firstChild.textContent = L(UI.combo); $('sLine').firstChild.textContent = L(UI.line)
   $('tTot').textContent = L(UI.total); $('bPay').textContent = L(UI.checkout)
   $('tRecv').textContent = L(UI.recv); $('tRecv2').textContent = L(UI.recv); $('tBill').textContent = L(UI.bill); $('tChg').textContent = L(UI.change)
   $('tTaken').textContent = L(UI.taken); $('tRest').textContent = L(UI.rest); $('tTray').textContent = L(UI.change); $('bHand').textContent = L(UI.hand)
@@ -760,7 +790,7 @@ window.reji = {
   // お釣りの最少の組み合わせ（検証の bot 用。ゲームの画面には出さない）
   plan(due) { const out = []; let r = due; for (const d of DENOMS) { let n = G.D[d] || 0; while (r >= d && n > 0) { out.push(d); r -= d; n-- } } return r === 0 ? out : null },
   swap(k) { const c = G.cust; if (!c) return; c.def = CUST.find(x => x.k === k); c.img = c.def.k },
-  scan: scanItem, checkout, take, untake, hand, inspect, timeUp, score, rankOf,
+  rush, scan: scanItem, checkout, take, untake, hand, inspect, timeUp, score, rankOf,
 }
 
 // ---------- 起動 ----------

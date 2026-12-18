@@ -56,7 +56,7 @@ const basketN = q => q.evaluate(() => reji.cust() ? reji.cust().items.filter(i =
 async function waitPh(q, ph, ms = 6000) { await q.waitForFunction(ph => reji.G.ph === ph, ph, { timeout: ms }) }
 async function scanAll(q, leave = 0) { let n = await basketN(q); while (n > leave) { await drag(q, 0); n = await basketN(q) } }
 async function click(q, f, a) { const p = await xy(q, f, a); await q.mouse.click(p.x, p.y) }
-async function give(q, amount) { const plan = await q.evaluate(a => reji.plan(a), amount); for (const d of plan) { await click(q, 'slotXY', d); await q.waitForTimeout(30) } return plan }
+async function give(q, amount) { const plan = await q.evaluate(a => reji.plan(a), amount); if (!plan) throw new Error('plan null ' + JSON.stringify(await q.evaluate(a => ({ a, D: reji.G.D, picked: reji.G.picked, due: reji.due(), ph: reji.G.ph, k: reji.cust() && reji.cust().def.k }), amount))); for (const d of plan) { await click(q, 'slotXY', d); await q.waitForTimeout(30) } return plan }
 async function serve(q, o = {}) {
   await waitPh(q, 'scan'); if (o.swap) await q.evaluate(k => reji.swap(k), o.swap)
   await scanAll(q, o.leave || 0); await click(q, 'payXY'); await waitPh(q, 'change', 8000); await q.waitForTimeout(350)
@@ -219,6 +219,36 @@ await t('全部スキャンせず会計だけ連打する遊び方は点にな�
   const s = await p2.evaluate(() => reji.G.stats); expect(s.pts <= 0 && s.sales === 0, JSON.stringify({ pts: s.pts, sales: s.sales })); return { pts: s.pts, served: s.served }
 })
 await p2.close()
+
+// ---- 終電の行列・端数を足す客
+const p3 = await open(browser)
+await t('残り52秒で「終電が出た」→ 列が5人に増え、1人さばくごとに減る', async () => {
+  await p3.click('#bStart'); await waitPh(p3, 'scan')
+  await p3.evaluate(() => reji.setLeft(52.3)); await p3.waitForTimeout(2200)
+  const a = await p3.evaluate(() => ({ line: reji.G.line, ui: document.querySelector('#sLine b').textContent, hot: document.getElementById('sLine').classList.contains('hot'), doors: Snd.played.door }))
+  await p3.screenshot({ path: ROOT + '/shots/v-rush.png' })
+  await serve(p3, { swap: 'c_d' }); await p3.waitForTimeout(1600)
+  const b = await p3.evaluate(() => ({ line: reji.G.line, rush: reji.cust().rush, n: reji.cust().items.length }))
+  expect(a.line === 5 && a.ui === '5' && a.hot && b.line === 4 && b.rush && b.n <= 3, JSON.stringify({ a, b })); return { a, b }
+})
+await t('列が長いほど客の機嫌が早く悪くなる', async () => {
+  const r = await p3.evaluate(() => { reji.pause(true); const G = reji.G, until = f => { for (let i = 0; i < 900 && !f(); i++) reji.step(1) }
+    until(() => G.ph === 'scan'); const c = reji.cust(), t = {}
+    for (const n of [2, 5]) { G.line = n; c.t0 = reji.CLK; c.mood = 0; c.extra = 0; c.said = 0; let k = 0; while (c.mood < 1 && k < 3000) { reji.step(1); k++ } t[n] = k }
+    G.left = 50; reji.pause(false); return t })
+  expect(r[5] < r[2] * 0.75, JSON.stringify(r)); return r
+})
+await t('端数を足して払う客: 「◯円あります」と言い、最少の枚数で返すと上乗せ', async () => {
+  let found = null
+  for (let k = 0; k < 60 && !found; k++) found = await p3.evaluate(sd => { reji.start(sd); reji.pause(true); const G = reji.G; const until = f => { for (let i = 0; i < 900 && !f(); i++) reji.step(1) }
+    for (let j = 0; j < 6; j++) { until(() => G.ph === 'scan'); const c = reji.cust(); c.items.forEach(i => reji.scan(i)); reji.checkout(); until(() => G.ph === 'change' || G.ph === 'leave'); if (G.ph !== 'change') continue; reji.step(30)
+      if (c.adj) { const b = document.getElementById('bubble').textContent, p0 = G.stats.pts; reji.plan(c.due).forEach(d => reji.take(d)); reji.hand(); until(() => G.cust !== c); return { pay: c.pay, total: c.total, due: c.due, adj: c.adj, b, gain: G.stats.pts - p0, smart: G.stats.smart } }
+      reji.plan(c.due).forEach(d => reji.take(d)); reji.hand(); until(() => G.cust !== c) } return null }, 500 + k)
+  await p3.evaluate(() => reji.pause(false))
+  expect(found && found.b.includes(found.adj + '円') && found.gain >= 130 && found.pay - found.total === found.due && found.due % 10 === 0, JSON.stringify(found)); return found
+})
+await t('起動からエラーなし（行列・端数）', async () => { expect(p3.errs.length === 0, p3.errs.join('|')) })
+await p3.close()
 
 // ---- 画面の大きさ × 全画面
 const SIZES = [[360, 640, 's'], [375, 553, 'low'], [375, 667, 'se'], [390, 844, 'phone'], [430, 932, 'big']]

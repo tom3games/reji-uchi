@@ -70,6 +70,7 @@ window.SAY = {
   shortAngry: T('足りねぇだろ！ちゃんと確認してる？', 'That\'s short! Did you even count?!', '모자라잖아! 제대로 세긴 한 거야?'),
   pocket: T('（にやり）', '(smirks)', '(씨익)'),
   leaf: T('ポ、ポン!?', 'P-pon?!', '퐁, 퐁!?'),
+  adjust: n => T(`${n}円あります`, `I've got the ${n} yen.`, `${n}엔 있어요`),
   checkReal: T('本物ですけど？', 'It\'s real, you know.', '진짜거든요?'),
 }
 
@@ -135,5 +136,8 @@ window.UI = {
   zero: T('1円も狂いなし', 'Not a single yen off', '1엔도 틀리지 않았다'),
   loading: T('レジを開けています', 'Opening the register', '계산대 여는 중'),
   tutScan: T('なぞってスキャナーへ', 'Swipe it over the scanner', '끌어서 스캐너로'),
+  rush: T('終電が出た', 'LAST TRAIN GONE', '막차 끊김'),
+  rushSub: T('行列が来る', 'Here comes the line', '줄이 밀려온다'),
+  line: T('列', 'Line', '줄'),
   tutCash: T('お札と小銭をタップ', 'Tap bills and coins', '지폐와 동전을 탭'),
 }

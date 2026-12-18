@@ -97,6 +97,12 @@ img{-webkit-user-drag:none;user-select:none}
 .stats{display:flex;flex-direction:column;gap:2px;background:rgba(0,0,0,.6);border:1px solid rgba(159,240,200,.18);border-radius:6px;padding:4px 8px;font-family:var(--dot);font-size:12px;color:var(--dim);width:max-content}
 .stats b{color:var(--vfd);font-weight:400;margin-left:6px}
 #combo b{color:var(--yel)}
+#sLine.hot b{color:#ff8a80;text-shadow:0 0 8px rgba(255,90,80,.7)}
+#rush{position:fixed;z-index:28;left:50%;top:14%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 18px 9px;background:rgba(10,4,3,.88);border:2px solid #ff6a5c;border-radius:6px;box-shadow:0 0 24px rgba(255,80,60,.45);pointer-events:none;animation:rushIn .5s cubic-bezier(.3,1.5,.5,1),rushBlink .5s steps(2) .5s 3;white-space:nowrap}
+#rush b{font-family:var(--dot);font-weight:400;font-size:clamp(24px,8vw,36px);color:#ff8a80;letter-spacing:.12em;text-shadow:0 0 12px rgba(255,90,80,.8)}
+#rush small{font-family:var(--dot);font-size:clamp(12px,3.6vw,15px);color:#ffd2cc;letter-spacing:.1em}
+@keyframes rushIn{from{transform:translateX(-50%) scale(1.6);opacity:0}}
+@keyframes rushBlink{50%{opacity:.35}}
 #mood{position:fixed;z-index:24;display:flex;gap:4px;padding:4px 6px;border-radius:12px;background:rgba(0,0,0,.55);pointer-events:none}
 #mood i{width:10px;height:10px;border-radius:50%;background:#2c3436;border:1px solid #4a5759}
 #mood i.on{background:var(--red);border-color:#ff8a80;box-shadow:0 0 6px var(--red)}
@@ -289,9 +295,10 @@ img{-webkit-user-drag:none;user-select:none}
 <main id="vPlay" class="view" hidden>
   <div id="hud">
     <div class="clock" id="clk">01:30</div>
-    <div class="stats"><div id="sServed"><span>客</span><b>0</b></div><div id="sSales"><span>売上</span><b>¥0</b></div><div id="combo"><span>連続</span><b>0</b></div></div>
+    <div class="stats"><div id="sServed"><span>客</span><b>0</b></div><div id="sSales"><span>売上</span><b>¥0</b></div><div id="combo"><span>連続</span><b>0</b></div><div id="sLine"><span>列</span><b>0</b></div></div>
   </div>
   <div id="mood"><i></i><i></i><i></i></div>
+  <div id="rush" hidden><b>終電が出た</b><small>行列が来る</small></div>
   <div id="bubble" hidden></div>
   <div class="bk back" id="bkLb"></div><div class="bk back" id="bkRb"></div>
   <div id="scanner"><div class="plate"></div><div class="glass"><i></i></div></div>
@@ -366,11 +373,11 @@ img{-webkit-user-drag:none;user-select:none}
   },6000);
 })();
 </script>
-<script src="sfx.js?v=1"></script>
-<script src="sound.js?v=1"></script>
-<script src="data.js?v=1"></script>
-<script src="game.js?v=1"></script>
-<script src="support.js?v=1" data-ja="肉まん" data-en="a pork bun" data-ko="찐빵"></script>
+<script src="sfx.js?v=2"></script>
+<script src="sound.js?v=2"></script>
+<script src="data.js?v=2"></script>
+<script src="game.js?v=2"></script>
+<script src="support.js?v=2" data-ja="肉まん" data-en="a pork bun" data-ko="찐빵"></script>
 <script>(function(){var g=document.querySelector('.agRow');if(!g)return;var a=g.firstElementChild,x=g.lastElementChild;function f(){var h=a.offsetHeight;if(h>8&&x.style.width!==h+'px')x.style.width=h+'px'}if(window.ResizeObserver)new ResizeObserver(function(){requestAnimationFrame(f)}).observe(a);f()})()</script>
 </body>
 </html>
