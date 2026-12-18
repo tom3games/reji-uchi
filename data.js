@@ -82,6 +82,16 @@ window.RANKS = [
   { min: -1e9, t: T('シフトを外された', 'Taken off the schedule', '근무표에서 빠졌다'), c: T('グループLINEから外された', 'Removed from the staff group chat.', '직원 단톡방에서 내보내졌다') },
 ]
 
+// 結果のカード「店のグループLINE」。RANKS と同じ並び（上から評価の高い順）。答え・ヒントは書かない
+window.NAMES = { m: T('店長', 'Manager', '점장'), s: T('先輩', 'Coworker', '선배') }
+window.CHAT = [
+  [{ w: 'm', t: T('今夜のレジ、完璧だったな', 'Flawless register tonight.', '오늘 계산대 완벽했어') }, { w: 's', t: T('夜はもう任せていい？', 'Can I leave nights to you?', '야간은 이제 맡겨도 되지?') }, { w: 'me', t: T('おつかれさまです！', 'Thanks, good night!', '수고하셨습니다!') }],
+  [{ w: 's', t: T('今夜のレジ、安心して見てられた', 'Watching you tonight was stress-free.', '오늘 계산대 안심하고 봤어') }, { w: 'm', t: T('来週もシフト入れとくよ', 'Putting you on next week too.', '다음 주도 근무 넣어 둘게') }],
+  [{ w: 'm', t: T('おつかれ。明日も同じ時間でよろしく', 'Good work. Same time tomorrow.', '수고. 내일도 같은 시간에') }, { w: 's', t: T('終電のあとは毎日こんな感じだよ', 'After the last train, it\'s always like this.', '막차 뒤엔 매일 이래') }],
+  [{ w: 's', t: T('今夜のレジ、にぎやかだったね', 'Lively night at the register.', '오늘 계산대 시끌벅적했네') }, { w: 'm', t: T('名札のシールはもう少しそのままで', 'The sticker stays on your name tag a bit longer.', '명찰 스티커는 조금 더 붙여 둬') }, { w: 's', t: T('ドンマイ！', 'You\'ll be fine!', '힘내!') }],
+  [{ w: 'm', t: T('来週のシフト表、更新したよ', 'Updated next week\'s schedule.', '다음 주 근무표 업데이트했어') }, { w: 's', t: T('……名前、なかったよ', '...Your name wasn\'t on it.', '……네 이름 없던데') }, { w: 'sys', t: T('店長があなたを退会させました', 'The manager removed you from the group', '점장이 당신을 내보냈습니다') }],
+]
+
 window.UI = {
   title: T('レジ打ち', 'REGISTER RUSH', '계산대 러시'),
   titleA: T('レジ', 'REGISTER', '계산대'),
@@ -125,10 +135,11 @@ window.UI = {
   rScore: T('点数', 'Score', '점수'),
   rBook: T('来店した客', 'Customers met', '만난 손님'),
   store: T('よふかしマート 横丁店', 'YOFUKASHI MART', '요후카시 마트'),
+  group: T('よふかしマート 夜勤 (4)', 'Yofukashi Mart Night Crew (4)', '요후카시 마트 야간조 (4)'),
   slip: T('レジ点検 精算', 'REGISTER CLOSING REPORT', '계산대 정산'),
-  person: T('人', '', '명'),
-  times: T('回', '', '회'),
-  items: T('点', '', '개'),
+  person: T('人', ' ', '명'),
+  times: T('回', ' ', '회'),
+  items: T('点', ' ', '개'),
   hashtag: '#レジ打ちゲーム',
   shareA: T('終電後のコンビニでレジ打ち90秒', '90 seconds on a convenience store register', '편의점 계산대 90초'),
   zero: T('1円も狂いなし', 'Not a single yen off', '1엔도 틀리지 않았다'),

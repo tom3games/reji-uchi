@@ -32,7 +32,8 @@ const overflow = p => p.evaluate(() => {
   const W = document.documentElement.clientWidth, bad = []
   for (const el of document.querySelectorAll('main:not([hidden]) *, #drawer *')) {
     if (el.closest('[hidden]') || (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true }))) continue
-    const r = el.getBoundingClientRect(); if (r.width && (r.right > W + 1 || r.left < -1)) bad.push((el.id || el.className || el.tagName) + ':' + Math.round(r.left) + '-' + Math.round(r.right))
+    const r = el.getBoundingClientRect(); const cd = el.closest('#track>.card'); if (cd) { const cr = document.getElementById('car').getBoundingClientRect(), k = cd.getBoundingClientRect(); const mid = (cr.left + cr.right) / 2; if (k.left > mid + cr.width * 0.3 || k.right < mid - cr.width * 0.3) continue }
+    if (r.width && (r.right > W + 1 || r.left < -1)) bad.push((el.id || el.className || el.tagName) + ':' + Math.round(r.left) + '-' + Math.round(r.right))
   }
   return { sw: document.documentElement.scrollWidth, W, bad: bad.slice(0, 5) }
 })
@@ -198,6 +199,37 @@ await t('結果画面に客の正体や答えの一覧が出ない（レシー�
   const txt = await p.evaluate(() => document.getElementById('vEnd').innerText)
   expect(!/正解|答え/.test(txt), txt.slice(0, 80))
 })
+const carCard = p => p.evaluate(() => { const r = document.getElementById('car').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, l: r.left, r: r.right, t: r.top, b: r.bottom } })
+const carIdx = p => p.evaluate(() => document.querySelector('#dots i.on') && [...document.querySelectorAll('#dots i')].indexOf(document.querySelector('#dots i.on')))
+await t('結果のカード: 矢印で3枚回る・点が動く・result_slide が飛ぶ・1枚目に戻る', async () => {
+  await p.evaluate(() => { window.__ev = []; window.gtag = (a, b, c) => window.__ev.push([a, b, c]) })
+  expect(await carIdx(p) === 0, 'start idx')
+  const seq = []
+  for (const sel of ['#cNext', '#cNext', '#cNext', '#cPrev']) { await p.click(sel); await p.waitForTimeout(80); seq.push(await carIdx(p)) }
+  expect(seq.join() === '1,2,0,2', seq.join())
+  const ev = await p.evaluate(() => window.__ev)
+  expect(ev.length === 4 && ev[0][1] === 'result_slide' && ev[0][2].n === 2 && ev[0][2].game === 'reji-uchi' && ev[1][2].n === 3, JSON.stringify(ev))
+  await p.waitForTimeout(450); await p.screenshot({ path: ROOT + '/shots/v-car3.png' })
+  const txt = await p.evaluate(() => document.getElementById('camC').innerText + document.getElementById('lineC').innerText)
+  expect(txt.length > 10 && !/正解|答え|すれば/.test(txt), txt)
+  await p.evaluate(() => reji.carGo(0, true)); expect(await carIdx(p) === 0, 'reset')
+})
+await t('結果のカード: カード上の横スワイプで変わる・縦と外のスワイプでは変わらない', async () => {
+  const c = await carCard(p), sw = async (x0, y0, x1, y1) => { await p.mouse.move(x0, y0); await p.mouse.down(); for (let k = 1; k <= 6; k++) await p.mouse.move(x0 + (x1 - x0) * k / 6, y0 + (y1 - y0) * k / 6); await p.mouse.up(); await p.waitForTimeout(450) }
+  await sw(c.x + 90, c.y, c.x - 90, c.y); expect(await carIdx(p) === 1, 'left swipe ' + await carIdx(p))
+  await sw(c.x - 90, c.y, c.x + 90, c.y); expect(await carIdx(p) === 0, 'right swipe')
+  await sw(c.x, c.y - 40, c.x + 6, c.y + 60); expect(await carIdx(p) === 0, 'vertical')
+  const ad = await p.evaluate(() => { const r = document.querySelector('.endBtns').getBoundingClientRect(); return { y: r.bottom + 30 } })
+  await sw(c.x + 120, ad.y, c.x - 120, ad.y); expect(await carIdx(p) === 0, 'outside')
+  await sw(c.x + 120, c.t - 20 > 5 ? c.t - 20 : c.b + 10, c.x - 120, c.t - 20 > 5 ? c.t - 20 : c.b + 10); expect(await carIdx(p) === 0, 'outside2')
+})
+await t('結果のカード: 約1秒後に1回だけ少しずれて戻る（めくり済みなら動かない）', async () => {
+  const p9 = await open(browser, {}, '?lang=ja'); await p9.click('#bStart'); await p9.waitForTimeout(700); await p9.evaluate(() => reji.setLeft(0.05))
+  await p9.waitForFunction(() => reji.G.st === 'result', null, { timeout: 15000 })
+  const xs = []; for (let i = 0; i < 24; i++) { xs.push(await p9.evaluate(() => Math.round(document.getElementById('slip').getBoundingClientRect().left)) ); await p9.waitForTimeout(100) }
+  const base = xs[0], moved = xs.filter(x => x < base - 8).length, last = xs[xs.length - 1]
+  expect(moved >= 1 && last === base && xs[2] === base, JSON.stringify(xs)); await p9.close()
+})
 await t('音: スキャン・引き出し・声が鳴る呼び出しがあり、実際は無音', async () => {
   const r = await p.evaluate(() => ({ scan: Snd.played.scan, drawer: Snd.played.drawer, mute: window.__muteOk && window.__muteOk() }))
   expect(r.scan > 5 && r.drawer > 5 && r.mute, JSON.stringify(r)); return r
@@ -251,7 +283,9 @@ await t('起動からエラーなし（行列・端数）', async () => { expect
 await p3.close()
 
 // ---- 画面の大きさ × 全画面
-const SIZES = [[360, 640, 's'], [375, 553, 'low'], [375, 667, 'se'], [390, 844, 'phone'], [430, 932, 'big']]
+const SIZES = [[360, 640, 's'], [375, 553, 'low'], [375, 667, 'se'], [390, 844, 'phone'], [402, 690, 'mid'], [430, 932, 'big']]
+// カルーセル導入前のレシートの下端（2026-12-18 実測）。これより下がると広告が押し出される
+const CAR_BASE = { '375x553': [80, 367], '402x690': [69, 510], '390x844': [146, 587] }
 for (const lang of ['ja', 'en', 'ko']) for (const [w, h, name] of SIZES) {
   if (lang !== 'ja' && name !== 's' && name !== 'phone') continue
   const q = await open(browser, { viewport: { width: w, height: h } }, '?lang=' + lang)
@@ -263,10 +297,18 @@ for (const lang of ['ja', 'en', 'ko']) for (const [w, h, name] of SIZES) {
   const ov = await overflow(q)
   await q.evaluate(() => reji.setLeft(0.05)); await q.waitForFunction(() => reji.G.st === 'result', null, { timeout: 15000 }); await q.waitForTimeout(300)
   v.result = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${tag}-4result.png` })
+  v.carBase = await q.evaluate(([base]) => { const r = document.getElementById('car').getBoundingClientRect(), over = []; if (base && (r.bottom > base[1] + 1 || r.top < base[0] - 3)) over.push('car ' + Math.round(r.top) + '-' + Math.round(r.bottom) + ' base ' + base.join('-')); const cs = [...document.querySelectorAll('#track>.card')].map(e => Math.round(e.getBoundingClientRect().height)); if (new Set(cs).size > 1) over.push('heights ' + cs); return { over } }, [CAR_BASE[`${w}x${h}`]])
   // 横丁で下に広告（約140px）が入っても、評価の行が切れずボタンが画面内
   await q.evaluate(() => { const d = document.createElement('div'); d.id = 'fakeAd'; d.style.cssText = 'height:122px;flex:none;margin-top:22px;background:#333'; document.querySelector('.endBtns').appendChild(d) }); await q.waitForTimeout(250)
   v.resultAd = await q.evaluate(() => { const r = document.querySelector('#slip .rank').getBoundingClientRect(), sl = document.getElementById('slip').getBoundingClientRect(), ad = document.getElementById('fakeAd').getBoundingClientRect(); const over = []; if (r.bottom > sl.bottom + 1) over.push('rank:' + Math.round(r.bottom) + '>' + Math.round(sl.bottom)); if (ad.bottom > innerHeight + 1) over.push('ad:' + Math.round(ad.bottom)); return { H: innerHeight, over } })
   await q.screenshot({ path: `${ROOT}/shots/fit-${tag}-5resultAd.png` })
+  v.cards = await q.evaluate(() => { const bad = [], R = window.RANKS; const car = document.getElementById('lineC').getBoundingClientRect()
+    for (let i = 0; i < R.length; i++) { reji.G.stats.rank = R[i]; reji.buildCards(reji.G.stats)
+      const ch = document.querySelector('#lineC .chat'); if (ch.scrollHeight > ch.clientHeight + 1) bad.push('chat' + i + ':' + ch.scrollHeight + '>' + ch.clientHeight)
+      for (const e of document.querySelectorAll('#lineC .m p,#lineC .sys,#lineC .lh')) { const r = e.getBoundingClientRect(); if (r.right > car.right + 1 || r.left < car.left - 1) bad.push('x' + i + ':' + e.className) }
+      const sy = document.querySelector('#camC .say'); if (sy.scrollHeight > sy.clientHeight + 1 || sy.scrollWidth > sy.clientWidth + 1) bad.push('say') }
+    for (const id of ['slip', 'lineC', 'camC']) { const e = document.getElementById(id); if (e.scrollHeight > e.clientHeight + 2 && id !== 'slip') bad.push(id + '-h') }
+    return { over: bad } })
   for (const [k, r] of Object.entries(v)) await t(`一画面に収まる ${tag} ${w}x${h} ${k}`, async () => { expect(!r.over.length, JSON.stringify(r)) })
   await t(`${tag}: 横にはみ出さない・エラーなし`, async () => { const o = await overflow(q); expect(o.sw <= o.W && !o.bad.length && !ov.bad.length && !q.errs.length, JSON.stringify([o, ov]) + q.errs.join('|')) })
   if (lang !== 'ja') await t(`${tag}: 画面に日本語が残っていない`, async () => {

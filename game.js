@@ -56,7 +56,7 @@ const G = {
   st: 'title', ph: '', left: DUR, t0: 0, idx: 0, line: 2, cust: null, queue: [], D: {}, picked: [], drag: null,
   stats: null, lv: 0, tut: store.get('ru_tut', 0), seen: store.get('ru_seen', []), best: store.get('ru_best', null),
 }
-function newStats() { return { served: 0, ok: 0, missN: 0, missV: 0, wrong: 0, sales: 0, changeOk: 0, leaves: 0, caught: 0, pts: 0, combo: 0, maxCombo: 0, unfinished: 0, angry: 0, expected: 0, start: 0 } }
+function newStats() { return { served: 0, ok: 0, missN: 0, missV: 0, wrong: 0, sales: 0, changeOk: 0, leaves: 0, caught: 0, pts: 0, combo: 0, maxCombo: 0, unfinished: 0, angry: 0, expected: 0, start: 0, camMad: null, camLast: null } }
 const sumD = D => DENOMS.reduce((s, d) => s + d * (D[d] || 0), 0)
 const sumList = a => a.reduce((s, d) => s + d, 0)
 
@@ -225,7 +225,7 @@ function newCustomer() {
   const rush = G.line > 2
   const items = itemsFor(G.idx, rush).map((d, i) => ({ ...d, i, state: 'basket', scanned: false, x: 0, y: 0, w: 0, h: 0, el: null }))
   const c = { def, rush, img: def.k, items, total: 0, n: 0, t0: CLK, mood: 0, extra: 0, said: 0, ax: 1, leaving: false, wrong: false, checked: false, pay: 0, pieces: [], due: 0 }
-  G.cust = c
+  G.cust = c; G.stats.camLast = { def, t: null }
   if (!G.seen.includes(def.k)) { G.seen.push(def.k); store.set('ru_seen', G.seen) }
   Snd.sfx('door')
   G.ph = 'arrive'
@@ -354,7 +354,7 @@ function checkout() {
   }
   c.pay = payFor(c.total, c.def, G.idx); c.adj = PAYADJ; c.pieces = piecesOf(c.pay, c.def.pay); c.due = c.pay - c.total
   const wait = c.def.search ? 2.2 : 0.55
-  if (c.def.search) { c.img = c.def.search; say(c, SAY.search, false); Snd.sfx('fumble') }
+  if (c.def.search) { c.img = c.def.search; say(c, SAY.search, false); G.stats.camLast = { def: c.def, t: SAY.search }; Snd.sfx('fumble') }
   later(wait, () => {
     if (G.cust !== c || G.ph !== 'pay') return
     if (c.def.search) c.img = c.def.k
@@ -444,7 +444,7 @@ function inspect() {
       if (bill) { bill.style.background = 'url(img/leaf.svg) center/contain no-repeat'; bill.innerHTML = '' }
       const r = (bill || $('recv')).getBoundingClientRect(), lf = document.createElement('img'); lf.src = 'img/leaf.svg'; lf.className = 'leafPop'
       lf.style.left = (r.left + r.width / 2) + 'px'; lf.style.top = (r.top + r.height / 2) + 'px'; document.body.appendChild(lf); setTimeout(() => lf.remove(), 1500)
-      Snd.sfx('leaf'); say(c, SAY.leaf, true); Snd.voice(c.def.v, 'mad'); c.mood = 3
+      Snd.sfx('leaf'); say(c, SAY.leaf, true); G.stats.camMad = { def: c.def, t: SAY.leaf }; Snd.voice(c.def.v, 'mad'); c.mood = 3
       returnPicked(); renderDrawer()
       G.stats.caught++; G.stats.pts += 150
       later(0.9, () => { closeDrawer(); leave(c) })
@@ -569,8 +569,8 @@ function update(dt) {
       if (m > c.mood) {
         if (m >= 2 && c.said < m) {
           c.said = m; const ln = LINES[c.def.p]
-          if (m === 2) { say(c, pick(ln.m2), false); Snd.voice(c.def.v, 'irk') }
-          if (m === 3) { say(c, pick(ln.m3), true); Snd.voice(c.def.v, 'mad'); if (c.def.angry) c.img = c.def.angry }
+          if (m === 2) { const t = pick(ln.m2); say(c, t, false); G.stats.camLast = { def: c.def, t }; Snd.voice(c.def.v, 'irk') }
+          if (m === 3) { const t = pick(ln.m3); say(c, t, true); G.stats.camMad = { def: c.def, t }; Snd.voice(c.def.v, 'mad'); if (c.def.angry) c.img = c.def.angry }
         }
         c.mood = m
       }
@@ -619,7 +619,7 @@ function startGame(sd) {
   Snd.init(); Snd.setTrack('play')
   G.st = 'play'; G.idx = 0; G.line = 2; G.rushDone = false; G.queue = makeQueue(); G.D = { ...START_DRAWER }; G.picked = []; G.drag = null
   G.stats = newStats(); G.stats.start = sumD(G.D); G.t0 = CLK; G.left = DUR; timers.length = 0
-  $('vTitle').hidden = true; $('titleItems').hidden = true; $('vEnd').hidden = true; $('vPlay').hidden = false
+  carGo(0, true); $('vTitle').hidden = true; $('titleItems').hidden = true; $('vEnd').hidden = true; $('vPlay').hidden = false
   $('closing').hidden = true; $('stamp').hidden = true; $('drawer').classList.remove('open'); $('carton').hidden = true
   $('bLang').hidden = true; $('langMenu').hidden = true
   hideBubble(); $('rush').hidden = true; layout(); updateClock(); lineUI(); newCustomer()
@@ -674,7 +674,7 @@ function result() {
   s.score = sc; s.rank = rk; s.newBest = newBest
   G.st = 'result'
   $('closing').hidden = true; $('vPlay').hidden = true; $('vEnd').hidden = false; $('bLang').hidden = false
-  buildSlip(s)
+  buildSlip(s); carGo(0, true); carNudge()
 }
 function buildSlip(s) {
   const d = new Date(), pad = n => String(n).padStart(2, '0')
@@ -693,7 +693,55 @@ function buildSlip(s) {
     `<div class="rank"><b>${L(s.rank.t)}</b><span class="opt">${L(s.rank.c)}</span></div>` +
     (s.newBest && s.served ? `<div class="newb"><span>${L(UI.rNew)}</span></div>` : '') +
     `<div class="bkt opt">${L(UI.rBook)} ${G.seen.length}/${CUST.length}</div><div class="book opt">${book}</div>`
-  fitSlip()
+  buildCards(s); fitSlip()
+}
+// ---------- 結果のカード（レシート／店のグループLINE／防犯カメラ） ----------
+function buildCards(s) {
+  const ri = Math.max(0, RANKS.indexOf(s.rank)), esc = x => x.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  const msgs = CHAT[ri].map(m => m.w === 'sys' ? `<div class="sys">${esc(L(m.t))}</div>` : `<div class="m ${m.w}">${m.w === 'me' ? '' : `<i class="av ${m.w}"></i>`}<div><small>${m.w === 'me' ? '' : esc(L(NAMES[m.w]))}</small><p>${esc(L(m.t))}</p></div></div>`).join('')
+  $('lineC').innerHTML = `<div class="lh">${esc(L(UI.group))}</div><div class="chat">${msgs}</div>`
+  const cam = s.camMad || s.camLast || { def: CUST[0], t: null }
+  const def = cam.def, t = cam.t || (def.search ? SAY.search : LINES[def.p].m2[0]), mad = !!s.camMad, k = mad && def.angry ? def.angry : def.k
+  const d = new Date(), pad = n => String(n).padStart(2, '0')
+  $('camC').innerHTML = `<div class="ph" style="background-image:url(img/${k}.webp?v=1)"></div><div class="scan"></div>` +
+    `<div class="ct"><span class="rec">REC</span><span>CAM 02</span></div><div class="cb">${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} 00:41:07</div>` +
+    `<div class="say">${esc(L(t))}</div>`
+}
+let carI = 0, carDrag = null, carTouched = false
+const carN = () => $('track').children.length
+function carPaint(px) { $('track').style.transform = `translateX(calc(${-carI * 100}% + ${px || 0}px))` }
+function carGo(i, silent) {
+  const n = carN(); carI = ((i % n) + n) % n
+  const tr = $('track'); tr.style.transition = silent ? 'none' : ''; carPaint(0)
+  if (silent) { carTouched = false; void tr.offsetWidth; tr.style.transition = '' }
+  document.querySelectorAll('#dots i').forEach((d, j) => d.classList.toggle('on', j === carI))
+  if (!silent && typeof window.gtag === 'function') window.gtag('event', 'result_slide', { n: carI + 1, game: 'reji-uchi' })
+}
+function carNudge() {
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  setTimeout(() => {
+    if (G.st !== 'result' || carTouched || carI !== 0) return
+    carPaint(-26); setTimeout(() => { if (!carTouched && carI === 0) carPaint(0) }, 380)
+  }, 1000)
+}
+{
+  const tr = $('track')
+  $('cPrev').addEventListener('click', () => { carTouched = true; carGo(carI - 1) })
+  $('cNext').addEventListener('click', () => { carTouched = true; carGo(carI + 1) })
+  tr.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; carDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false } })
+  tr.addEventListener('pointermove', e => {
+    const d = carDrag; if (!d || d.id !== e.pointerId) return
+    const dx = e.clientX - d.x, dy = e.clientY - d.y
+    if (!d.on && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) { d.on = true; carTouched = true; tr.style.transition = 'none'; try { tr.setPointerCapture(e.pointerId) } catch (er) {} }
+    if (d.on) carPaint(dx)
+  })
+  const end = e => {
+    const d = carDrag; if (!d || d.id !== e.pointerId) return; carDrag = null
+    if (!d.on) return
+    const dx = e.clientX - d.x; tr.style.transition = ''
+    carGo(Math.abs(dx) > 40 ? carI + (dx < 0 ? 1 : -1) : carI)
+  }
+  tr.addEventListener('pointerup', end); tr.addEventListener('pointercancel', e => { const d = carDrag; carDrag = null; if (d && d.on) { tr.style.transition = ''; carGo(carI) } })
 }
 // 背の低い画面では字を小さくし、足りなければ控えの行を隠す（下に広告の場所が入っても切れない）
 function fitSlip() {
@@ -776,7 +824,7 @@ window.reji = {
   // お釣りの最少の組み合わせ（検証の bot 用。ゲームの画面には出さない）
   plan(due) { const out = []; let r = due; for (const d of DENOMS) { let n = G.D[d] || 0; while (r >= d && n > 0) { out.push(d); r -= d; n-- } } return r === 0 ? out : null },
   swap(k) { const c = G.cust; if (!c) return; c.def = CUST.find(x => x.k === k); c.img = c.def.k },
-  rush, scan: scanItem, checkout, take, untake, hand, inspect, timeUp, score, rankOf,
+  rush, buildCards, carGo, scan: scanItem, checkout, take, untake, hand, inspect, timeUp, score, rankOf,
 }
 
 // ---------- 起動 ----------
