@@ -325,7 +325,7 @@ function cancelDrag() { if (G.drag) { const it = G.drag.it; G.drag = null; if (i
 function updateReg() {
   const c = G.cust
   $('tot').textContent = yen(c ? c.total : 0)
-  $('cnt').textContent = c ? `${c.n} / ${c.items.length} ${L(UI.items) || 'items'}`.trim() : ''
+  $('cnt').textContent = c ? `${c.n} ${L(UI.items) || 'items'}`.trim() : ''
   const s = G.stats
   if (s) {
     $('sServed').lastChild.textContent = s.served
@@ -401,10 +401,7 @@ function renderDrawer() {
   const sorted = G.picked.map((d, i) => ({ d, i })).sort((a, b) => b.d - a.d)
   for (const { d, i } of sorted) { const m = moneyEl(d); m.dataset.i = i; pk.appendChild(m) }
   const given = sumList(G.picked)
-  $('dRecv').textContent = yen(c.pay); $('dBill').textContent = yen(c.total); $('dChg').textContent = yen(c.due)
-  $('dTaken').textContent = yen(given); $('dRest').textContent = yen(c.due - given)
-  $('dRestW').classList.toggle('ok', given === c.due)
-  $('bHand').classList.toggle('ok', given === c.due)
+  $('dRecv').textContent = yen(c.pay); $('dBill').textContent = yen(c.total)
 }
 function openDrawer(c) {
   G.ph = 'change'; G.picked = []
@@ -604,27 +601,16 @@ function frame(now) {
   requestAnimationFrame(frame)
 }
 
-// ---------- チュートリアル（最初の1回だけ・指のお手本） ----------
-let tutMode = null, tutT = 0
-function maybeTutScan() { if (G.tut < 1 && G.idx === 0) { tutMode = 'scan'; tutT = CLK; $('finger').hidden = false; const t = $('tut'); t.textContent = L(UI.tutScan); t.hidden = false } }
-function maybeTutCash() { if (G.tut < 2) { tutMode = 'cash'; tutT = CLK; $('finger').hidden = false; const t = $('tut'); t.textContent = L(UI.tutCash); t.hidden = false } }
-function hideTut() { tutMode = null; $('finger').hidden = true; $('tut').hidden = true }
+// ---------- チュートリアル（最初の1回だけ・ひとことだけ） ----------
+let tutMode = null
+function maybeTutScan() { if (G.tut < 1 && G.idx === 0) { tutMode = 'scan'; const t = $('tut'); t.textContent = L(UI.tutScan); t.hidden = false } }
+function maybeTutCash() { if (G.tut < 2) { tutMode = 'cash'; const t = $('tut'); t.textContent = L(UI.tutCash); t.hidden = false } }
+function hideTut() { tutMode = null; $('tut').hidden = true }
 function tutFrame() {
   if (!tutMode) return
-  const f = $('finger'), t = $('tut'), k = ((CLK - tutT) % 1.8) / 1.8
-  if (tutMode === 'scan') {
-    const it = G.cust && G.cust.items.find(i => i.state === 'basket'); if (!it || G.ph !== 'scan') return
-    const ax = it.x + it.w / 2, ay = it.y + it.h / 2, bx = LY.bkR.x + LY.bkR.w / 2, by = LY.bkR.y
-    const e = Math.min(1, k / 0.75), x = ax + (bx - ax) * e, y = ay + (by - ay) * e - Math.sin(e * Math.PI) * 30
-    f.style.left = x + 'px'; f.style.top = y + 'px'; f.style.opacity = k > 0.85 ? '0' : '1'
-    t.style.left = (LY.W / 2) + 'px'; t.style.top = (LY.cTop + 6) + 'px'
-  } else {
-    const s = document.querySelector('#coins .slot[data-d="100"]'); if (!s || G.ph !== 'change') return
-    const r = s.getBoundingClientRect(), pr = $('picked').getBoundingClientRect()
-    f.style.left = (r.left + r.width / 2) + 'px'; f.style.top = (r.top + r.height / 2 + (k < 0.3 ? 0 : 6)) + 'px'
-    f.style.transform = k > 0.25 && k < 0.4 ? 'scale(.85)' : ''; f.style.opacity = '1'
-    t.style.left = (LY.W / 2) + 'px'; t.style.top = (pr.top - 34) + 'px'
-  }
+  const t = $('tut')
+  if (tutMode === 'scan') { t.style.left = (LY.W / 2) + 'px'; t.style.top = (LY.cTop + 6) + 'px' }
+  else { const pr = $('picked').getBoundingClientRect(); t.style.left = (LY.W / 2) + 'px'; t.style.top = (pr.top - 34) + 'px' }
 }
 
 // ---------- 始める・終わる ----------
@@ -740,8 +726,8 @@ function applyLang() {
   $('hT').textContent = L(UI.how); ['how1', 'how2', 'how3', 'how4', 'how5'].forEach((k, i) => { $('h' + (i + 1)).textContent = L(UI[k]) }); $('hClose').textContent = L(UI.close)
   $('sServed').firstChild.textContent = L(UI.served); $('sSales').firstChild.textContent = L(UI.sales); $('combo').firstChild.textContent = L(UI.combo); $('sLine').firstChild.textContent = L(UI.line)
   $('tTot').textContent = L(UI.total); $('bPay').textContent = L(UI.checkout)
-  $('tRecv').textContent = L(UI.recv); $('tRecv2').textContent = L(UI.recv); $('tBill').textContent = L(UI.bill); $('tChg').textContent = L(UI.change)
-  $('tTaken').textContent = L(UI.taken); $('tRest').textContent = L(UI.rest); $('tTray').textContent = L(UI.change); $('bHand').textContent = L(UI.hand)
+  $('tRecv').textContent = L(UI.recv); $('tRecv2').textContent = L(UI.recv); $('tBill').textContent = L(UI.bill)
+  $('tTray').textContent = L(UI.change); $('bHand').textContent = L(UI.hand)
   $('tAct').textContent = L(UI.actual); $('tShould').textContent = L(UI.should); $('tDiff').textContent = L(UI.diff)
   $('bAgain').textContent = L(UI.again); $('bPost').setAttribute('aria-label', L(UI.post)); $('loadTx').textContent = L(UI.loading)
   document.title = LANG === 'ja' ? 'レジ打ち | コンビニのレジ打ちゲーム' : LANG === 'ko' ? '계산대 러시 | 편의점 계산대 게임' : 'Register Rush | Convenience store cashier game'

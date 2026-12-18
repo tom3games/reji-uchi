@@ -105,8 +105,6 @@ window.UI = {
   recv: T('お預かり', 'Received', '받은 돈'),
   bill: T('お会計', 'Total', '결제액'),
   change: T('お釣り', 'Change', '거스름돈'),
-  taken: T('出した', 'Picked', '꺼낸 돈'),
-  rest: T('あと', 'Left', '남은 돈'),
   hand: T('お渡し', 'HAND OVER', '건네기'),
   closed: T('営業終了', 'CLOSED', '영업 종료'),
   actual: T('レジ内の現金', 'Cash in drawer', '금고 안 현금'),

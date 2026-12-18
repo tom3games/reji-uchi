@@ -125,9 +125,9 @@ await t('お釣りの金種を取り出す→戻すで、出した額とレジ�
   await p.waitForTimeout(350)
   const before = await p.evaluate(() => reji.ledger().drawer)
   await click(p, 'slotXY', 100); await click(p, 'slotXY', 10); await click(p, 'slotXY', 10)
-  const mid = await p.evaluate(() => ({ d: reji.ledger().drawer, taken: document.getElementById('dTaken').textContent }))
-  await click(p, 'pickedXY', 0); const after = await p.evaluate(() => ({ d: reji.ledger().drawer, taken: document.getElementById('dTaken').textContent, pk: reji.G.picked.length }))
-  expect(mid.d === before - 120 && mid.taken === '¥120' && after.pk === 2, JSON.stringify({ before, mid, after }))
+  const mid = await p.evaluate(() => ({ d: reji.ledger().drawer, taken: reji.G.picked.reduce((a, b) => a + b, 0) }))
+  await click(p, 'pickedXY', 0); const after = await p.evaluate(() => ({ d: reji.ledger().drawer, taken: reji.G.picked.reduce((a, b) => a + b, 0), pk: reji.G.picked.length }))
+  expect(mid.d === before - 120 && mid.taken === 120 && after.pk === 2, JSON.stringify({ before, mid, after }))
   await p.evaluate(() => { for (let i = reji.G.picked.length - 1; i >= 0; i--) reji.untake(i) })
 })
 await t('お渡しの連打で二重に確定しない', async () => {

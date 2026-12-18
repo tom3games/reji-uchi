@@ -23,7 +23,7 @@ await p.reload(); await p.waitForFunction(() => window.__rejiReady, null, { time
 await p.evaluate(seed => {
   const F = window.__film
   const st = document.createElement('style')
-  st.textContent = `#tmSupport,[id*=upport],ins,iframe,#finger,#tut{display:none!important}
+  st.textContent = `#tmSupport,[id*=upport],ins,iframe,#tut{display:none!important}
   #__cap{position:fixed;left:0;right:0;top:128px;z-index:60;text-align:center;font:900 30px/1.4 "Zen Kaku Gothic New","Hiragino Sans",sans-serif;color:#fff;-webkit-text-stroke:7px #0b0f10;paint-order:stroke fill;pointer-events:none;white-space:nowrap}`
   document.head.appendChild(st)
   F.hookSnd(); F.on()
