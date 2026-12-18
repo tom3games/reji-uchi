@@ -1,0 +1,39 @@
+- snd/chime1.mp3: Bell dings/chimes / PWL / CC0
+- snd/chime2.mp3: Bell dings/chimes / PWL / CC0
+- snd/phone.mp3: Bell dings/chimes / PWL / CC0
+- snd/put.mp3: 50 RPG sound effects / Kenney / CC0
+- snd/tap.mp3: Interface Sounds / Kenney / CC0
+- snd/look.mp3: Interface Sounds / Kenney / CC0
+- snd/card1.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/card2.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/slam.mp3: 75 CC0 breaking / falling / hit sfx / rubberduck / CC0
+- snd/thwack.mp3: Thwack Sounds / AntumDeluge / CC0
+- snd/grunt_01〜.mp3（切り出し）: Little Grunts / crueltyinc / CC0
+- snd/refuse.mp3: Interface Sounds / Kenney / CC0
+- snd/coins.mp3: 50 RPG sound effects / Kenney / CC0
+- snd/coin.mp3: Coin Drop / Vinrax / CC0
+- snd/complaint.mp3: Interface Sounds / Kenney / CC0
+- snd/dooropen.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/doorclose.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/fumble1.mp3: 50 RPG sound effects / Kenney / CC0
+- snd/fumble2.mp3: 50 RPG sound effects / Kenney / CC0
+- snd/ok.mp3: Interface Sounds / Kenney / CC0
+- snd/ng.mp3: Interface Sounds / Kenney / CC0
+- snd/stamp1.mp3: Thwack Sounds / AntumDeluge / CC0
+- snd/hum.mp3: 100 CC0 SFX #2 / rubberduck / CC0
+- snd/street.mp3: 上の41〜65秒（静かな通り・車が1台通る）を1.5秒の重ね合わせで継ぎ目なしのループにしたもの（22.5秒・16kHz・WAV） / cori / Public domain
+- snd/scan1.mp3（切り出し）: Supermarket prize scan packing bought stuff people / natalie / Public domain（Wikimedia Commons）
+- snd/scan2.mp3: Short Beep / YJJcoolcool / CC0（Wikimedia Commons）
+- snd/drawer.mp3: Cash register / Me / Public domain（Wikimedia Commons）
+- snd/coinput1.mp3: 54 Casino sound effects (cards, dice, chips) / Kenney / CC0
+- snd/coinput2.mp3: 54 Casino sound effects (cards, dice, chips) / Kenney / CC0
+- snd/coinput3.mp3: 54 Casino sound effects (cards, dice, chips) / Kenney / CC0
+- snd/coins_h1.mp3: 54 Casino sound effects (cards, dice, chips) / Kenney / CC0
+- snd/bill1.mp3: 54 Casino sound effects (cards, dice, chips) / Kenney / CC0
+- snd/bill2.mp3: 54 Casino sound effects (cards, dice, chips) / Kenney / CC0
+- snd/billput.mp3: 54 Casino sound effects (cards, dice, chips) / Kenney / CC0
+- snd/paper1.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/plop.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/key.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/drclose.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/wood.mp3: 100 CC0 SFX / rubberduck / CC0
