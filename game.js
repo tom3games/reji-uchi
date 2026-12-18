@@ -4,6 +4,8 @@
 window.__jsUp = true
 const $ = id => document.getElementById(id)
 const DUR = 90
+const RUSH_AT = 52
+const DUP_CAP = 100, DUP_DIV = 4, DUP_FINE = 70
 const qs = new URLSearchParams(location.search)
 
 // ---------- 言語 ----------
@@ -17,6 +19,7 @@ const yen = n => (n < 0 ? '-' : '') + '¥' + Math.abs(n).toLocaleString('en-US')
 // ---------- 乱数（種で再現できる） ----------
 let seed = 1
 function rnd() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+const clamp01 = v => Math.max(0, Math.min(1, v))
 const pick = a => a[Math.floor(rnd() * a.length)]
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
 
@@ -56,7 +59,7 @@ const G = {
   st: 'title', ph: '', left: DUR, t0: 0, idx: 0, line: 2, cust: null, queue: [], D: {}, picked: [], drag: null,
   stats: null, lv: 0, tut: store.get('ru_tut', 0), seen: store.get('ru_seen', []), best: store.get('ru_best', null),
 }
-function newStats() { return { served: 0, ok: 0, missN: 0, missV: 0, wrong: 0, sales: 0, changeOk: 0, leaves: 0, caught: 0, pts: 0, combo: 0, maxCombo: 0, unfinished: 0, angry: 0, expected: 0, start: 0, camMad: null, camLast: null } }
+function newStats() { return { served: 0, ok: 0, missN: 0, missV: 0, wrong: 0, sales: 0, changeOk: 0, leaves: 0, caught: 0, pts: 0, combo: 0, maxCombo: 0, unfinished: 0, dup: 0, dupCaught: 0, dupGain: 0, luck: 0, angry: 0, expected: 0, start: 0, camMad: null, camLast: null } }
 const sumD = D => DENOMS.reduce((s, d) => s + d * (D[d] || 0), 0)
 const sumList = a => a.reduce((s, d) => s + d, 0)
 
@@ -140,8 +143,19 @@ function draw() {
     const bob = Math.sin(CLK * 1.6) * 1.5
     const x = W / 2 - cw / 2 + c.ax * W * 0.9 + shake, y = sceneH - ch * 0.9 + bob
     cx.globalAlpha = Math.max(0, 1 - Math.abs(c.ax) * 1.6)
-    cx.drawImage(IMG[c.img], x, y, cw, ch); cx.globalAlpha = 1
-    c.headX = W / 2 + c.ax * W * 0.9; c.headY = y + ch * 0.1; c.cw = cw
+    let hy = y + ch * 0.1
+    if (c.def.neck && c.img === c.def.k) {
+      // ろくろ首: 体を少し下げ、見張る時は首が伸びて頭が左右にゆれながらのぞきこむ
+      const im = IMG[c.img], k = ch / 1344, e = c.neck, D = ch * 0.05, nh = 150 * k + e * ch * 0.1
+      const by = y + D + 560 * k, sway = Math.sin(CLK * 3.2) * e * cw * 0.03
+
+      cx.drawImage(im, 0, 560, im.width, 1344 - 560, x, by, cw, (1344 - 560) * k)
+      cx.drawImage(im, 0, 410, im.width, 150, x + sway * 0.5, by - nh, cw, nh + 1)
+      cx.drawImage(im, 0, 0, im.width, 410, x + sway, by - nh - 410 * k, cw, 410 * k)
+      hy = by - nh - 410 * k + ch * 0.1
+    } else cx.drawImage(IMG[c.img], x, y, cw, ch)
+    cx.globalAlpha = 1
+    c.headX = W / 2 + c.ax * W * 0.9; c.headY = hy; c.cw = cw
   }
   // カウンターの天板
   if (bg) {
@@ -167,12 +181,15 @@ function placeTitleItems() {
 
 // ---------- 客 ----------
 function makeQueue() {
-  const pool = shuffle(CUST.filter(c => c.p !== 'tanuki').slice())
-  const q = pool.concat(shuffle(CUST.filter(c => c.p !== 'tanuki').slice()))
-  // たぬきは 4〜7人目のどこかに 75%
-  if (rnd() < 0.75) q.splice(3 + Math.floor(rnd() * 4), 0, CUST.find(c => c.p === 'tanuki'))
+  const humans = CUST.filter(c => !c.yokai)
+  const q = shuffle(humans.slice()).concat(shuffle(humans.slice()))
   // 最初の客は性格がやさしめ
   const i0 = q.findIndex(c => c.p === 'kind' || c.p === 'plain'); if (i0 > 0) q.unshift(q.splice(i0, 1)[0])
+  // 妖怪は3人目から。毎回ちがう3体が、3〜4人目・7〜8人目・10〜11人目あたりに
+  const ys = shuffle(CUST.filter(c => c.yokai && c.p !== 'tanuki').slice())
+  ;[2 + Math.floor(rnd() * 2), 6 + Math.floor(rnd() * 2), 9 + Math.floor(rnd() * 2)].forEach((at, i) => q.splice(at, 0, ys[i]))
+  // たぬきは 5〜8人目のどこかに 75%
+  if (rnd() < 0.75) q.splice(4 + Math.floor(rnd() * 4), 0, CUST.find(c => c.p === 'tanuki'))
   return q
 }
 function itemsFor(idx, rush) {
@@ -193,6 +210,7 @@ function payFor(total, def, idx) {
   let style = def.pay
   // 3人目からは、お釣りをきりよくしたくて端数を足して出す人が増える（怒りっぽい人はしない）
   if (idx >= 2 && ['next', 'mid', 'big'].includes(style) && def.p !== 'angry' && rnd() < 0.4) style = 'adjust'
+  if (style === 'wet') style = 'next'
   if (idx < 2 && style !== 'exact' && style !== 'coins' && style !== 'leaf') style = 'next'
   if (idx < 5 && style === 'big') style = 'mid'
   if (style === 'leaf') return 10000
@@ -223,15 +241,19 @@ function newCustomer() {
   if (!G.queue.length) G.queue = makeQueue()
   const def = G.queue.shift()
   const rush = G.line > 2
-  const items = itemsFor(G.idx, rush).map((d, i) => ({ ...d, i, state: 'basket', scanned: false, x: 0, y: 0, w: 0, h: 0, el: null }))
-  const c = { def, rush, img: def.k, items, total: 0, n: 0, t0: CLK, mood: 0, extra: 0, said: 0, ax: 1, leaving: false, wrong: false, checked: false, pay: 0, pieces: [], due: 0 }
+  const base = def.buy ? def.buy.map(k => ITEMS.find(i => i.k === k)) : itemsFor(G.idx, rush)
+  const items = base.map((d, i) => ({ ...d, i, state: 'basket', scanned: false, x: 0, y: 0, w: 0, h: 0, el: null }))
+  const eye = def.eye != null ? def.eye : PERSONA[def.p].eye
+  // 序盤は待てる時間を長く（最初の3人は特に）。残り52秒（終電）に向けて1倍まで縮む
+  const pat = Math.max(1 + clamp01((G.left - RUSH_AT) / (DUR - RUSH_AT)), [2.4, 2.0, 1.6][G.idx] || 1)
+  const c = { def, rush, eye, pat, sus: 0, dupN: 0, dupV: 0, caught: false, neck: 0, lookUntil: 0, img: def.k, items, total: 0, n: 0, t0: CLK, mood: 0, extra: 0, said: 0, ax: 1, leaving: false, wrong: false, checked: false, pay: 0, pieces: [], due: 0 }
   G.cust = c; G.stats.camLast = { def, t: null }
   if (!G.seen.includes(def.k)) { G.seen.push(def.k); store.set('ru_seen', G.seen) }
   Snd.sfx('door')
   G.ph = 'arrive'
   buildItems(c)
   updateReg()
-  later(0.45, () => { if (G.cust === c && G.ph === 'arrive') { G.ph = 'scan'; c.t0 = CLK; maybeTutScan() } })
+  later(0.45, () => { if (G.cust === c && G.ph === 'arrive') { G.ph = 'scan'; c.t0 = CLK; maybeTutScan(); if (def.hello) say(c, def.hello, false) } })
 }
 
 // ---------- 商品 ----------
@@ -272,8 +294,10 @@ function segHitsRect(x1, y1, x2, y2, r) {
   return true
 }
 function scanItem(it) {
-  const c = G.cust; if (!c || it.scanned) return
-  it.scanned = true; c.total += it.p; c.n++
+  const c = G.cust; if (!c) return
+  // 同じ商品を何回でも通せる。通すたびにピッと鳴って合計が増える（二度打ち）
+  it.scanned = true; it.passes = (it.passes || 0) + 1; c.total += it.p; c.n++
+  if (it.passes > 1) dupScan(c, it)
   Snd.sfx('scan')
   const s = $('scanner'); s.classList.add('hit'); setTimeout(() => s.classList.remove('hit'), 130)
   const pop = document.createElement('div'); pop.className = 'pop'; pop.textContent = '+' + yen(it.p)
@@ -281,28 +305,40 @@ function scanItem(it) {
   updateReg(); hideTut()
   if (G.tut < 1) { G.tut = 1; store.set('ru_tut', G.tut) }
 }
+// 二度打ちをした時の客の反応（見つかる前の手がかり）。しっかり者は1回目で「ん？」、ふつうの人は2回目で「あれ？」、間抜けな人は何も言わない
+function dupScan(c, it) {
+  c.dupN++; c.dupV += it.p; c.sus++
+  const eye = c.eye
+  if (eye >= 2 && c.sus === 1) { say(c, SAY.sus1, false); Snd.voice(c.def.v, 'irk') }
+  else if (eye >= 2 && c.sus === 2) say(c, SAY.sus2, false)
+  else if (eye === 1 && c.sus === 2) say(c, SAY.huh, false)
+  if (eye >= 1 && c.sus >= (eye >= 2 ? 1 : 2)) c.lookUntil = CLK + 2.2
+}
 function toRight(it) {
-  const c = G.cust; it.state = 'done'
-  const k = c.items.filter(x => x.state === 'done').length - 1
-  it.slot = k; it.el.classList.remove('drag'); it.el.classList.add('done')
+  const c = G.cust; const was = it.state; it.state = 'done'
+  if (was !== 'done') it.slot = c.items.filter(x => x.state === 'done').length - 1
+  it.el.classList.remove('drag'); it.el.classList.add('done')
   posItem(it, true); Snd.sfx('drop')
 }
 function toLeft(it) { it.state = 'basket'; it.el.classList.remove('drag'); posItem(it, true); Snd.sfx('back') }
 function onDown(e) {
   const el = e.target.closest && e.target.closest('.it'); if (!el || G.st !== 'play' || G.ph !== 'scan' || G.drag) return
-  const it = el._it; if (!it || it.state !== 'basket') return
+  const it = el._it; if (!it || (it.state !== 'basket' && it.state !== 'done')) return
   e.preventDefault(); Snd.init()
   try { el.setPointerCapture(e.pointerId) } catch (er) {}
-  it.state = 'drag'; el.classList.add('drag'); el.classList.remove('fly'); $('items').classList.add('up'); clearTimeout(G.upT)
-  G.drag = { it, id: e.pointerId, ox: e.clientX - it.x, oy: e.clientY - it.y, px: e.clientX, py: e.clientY, hist: [{ x: e.clientX, y: e.clientY, t: performance.now() }], moved: 0 }
+  it.from = it.state; it.state = 'drag'; el.classList.add('drag'); el.classList.remove('fly', 'done'); $('items').classList.add('up'); clearTimeout(G.upT)
+  G.drag = { it, id: e.pointerId, ox: e.clientX - it.x, oy: e.clientY - it.y, px: e.clientX, py: e.clientY, hist: [{ x: e.clientX, y: e.clientY, t: performance.now() }], moved: 0, scans: 0, touch: false }
   el.style.zIndex = '999'
 }
 function onMove(e) {
   const d = G.drag; if (!d || e.pointerId !== d.id) return
   const it = d.it, nx = e.clientX - d.ox, ny = e.clientY - d.oy
   const ax = it.x + it.w / 2, ay = it.y + it.h / 2, bx = nx + it.w / 2, by = ny + it.h / 2
-  // 指の線も見る（商品の真ん中か指のどちらかが通ればスキャン）
-  if (!it.scanned && (segHitsRect(ax, ay, bx, by, LY.hit) || segHitsRect(d.px, d.py, e.clientX, e.clientY, LY.hit))) scanItem(it)
+  // 指の線も見る（商品の真ん中か指のどちらかがスキャナーの帯を通れば1回スキャン）。帯から完全に出てからもう一度通れば、また1回
+  const inR = (x, y) => x >= LY.hit.x && x <= LY.hit.x + LY.hit.w && y >= LY.hit.y && y <= LY.hit.y + LY.hit.h
+  const touchNow = segHitsRect(ax, ay, bx, by, LY.hit) || segHitsRect(d.px, d.py, e.clientX, e.clientY, LY.hit)
+  if (touchNow && !d.touch) { d.touch = true; d.scans++; scanItem(it) }
+  if (!touchNow && !inR(bx, by) && !inR(e.clientX, e.clientY)) d.touch = false
   d.moved += Math.hypot(e.clientX - d.px, e.clientY - d.py); d.px = e.clientX; d.py = e.clientY
   it.x = nx; it.y = ny; it.el.style.transform = `translate(${nx}px,${ny}px) scale(1.08)`
   d.hist.push({ x: e.clientX, y: e.clientY, t: performance.now() }); if (d.hist.length > 8) d.hist.shift()
@@ -311,15 +347,15 @@ function onUp(e) {
   const d = G.drag; if (!d || e.pointerId !== d.id) return
   G.drag = null; const it = d.it; G.upT = setTimeout(() => $('items').classList.remove('up'), 260)
   if (G.ph !== 'scan') { toLeft(it); return }
-  if (!it.scanned) {
+  if (!d.scans) {
     // はじいた勢いで、指の先の線がスキャナーを通るならスキャン
     const h = d.hist, a = h[0], b = h[h.length - 1], dt = Math.max(16, b.t - a.t)
     const vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt
     if (Math.hypot(vx, vy) > 0.35 && segHitsRect(b.x, b.y, b.x + vx * 260, b.y + vy * 260, LY.hit)) scanItem(it)
   }
-  if (it.scanned) toRight(it); else toLeft(it)
+  if (it.passes) toRight(it); else toLeft(it)
 }
-function cancelDrag() { if (G.drag) { const it = G.drag.it; G.drag = null; if (it.scanned) toRight(it); else toLeft(it) } }
+function cancelDrag() { if (G.drag) { const it = G.drag.it; G.drag = null; if (it.passes) toRight(it); else toLeft(it) } }
 
 // ---------- レジの表示 ----------
 function updateReg() {
@@ -352,6 +388,35 @@ function checkout() {
     later(1.0, () => finish(c, 0, true))
     return
   }
+  c.dupN = c.items.reduce((n, i) => n + Math.max(0, (i.passes || 0) - 1), 0)
+  c.dupV = c.items.reduce((n, i) => n + Math.max(0, (i.passes || 0) - 1) * i.p, 0)
+  // 二度打ちがあれば、客ごとに気づくかを決める（しっかり者はまず気づく・間抜けはまず気づかない）
+  if (c.dupN > 0) c.caught = rng() < catchChance(c)
+  if (c.caught) {
+    // 文句を言われ、レシートを見直す時間を取られ、二重の分は返金。機嫌も悪くなる
+    const t = CATCH[c.def.p] || CATCH.plain
+    say(c, t, true); G.stats.camMad = { def: c.def, t }; Snd.voice(c.def.v, 'mad'); Snd.sfx('bad')
+    c.said = 3; c.mood = Math.max(c.mood, 2); c.extra = Math.min(3, c.extra + 1); c.lookUntil = CLK + 3
+    if (c.def.angry) c.img = c.def.angry
+    later(1.8, () => {
+      if (G.cust !== c || G.ph !== 'pay') return
+      c.total -= c.dupV
+      const pop = document.createElement('div'); pop.className = 'pop'; pop.textContent = '-' + yen(c.dupV)
+      pop.style.left = (LY.sc.x + LY.sc.w / 2) + 'px'; pop.style.top = (LY.sc.y - 4) + 'px'; pop.style.color = '#ff7b6e'; document.body.appendChild(pop); setTimeout(() => pop.remove(), 900)
+      updateReg(); proceedPay(c)
+    })
+    return
+  }
+  proceedPay(c)
+}
+function rng() { return rnd() }
+// 気づく確率。eye 2: 1回で6割・増えるほど上がる／eye 1: 1回で2割強／eye 0: ほぼ気づかない。高い物の二度打ちほど目立つ
+function catchChance(c) {
+  const n = c.dupN, base = c.eye >= 2 ? 0.6 + 0.2 * n : c.eye === 1 ? 0.2 + 0.22 * n : 0.025 * n
+  const cap = c.eye >= 2 ? 0.97 : c.eye === 1 ? 0.88 : 0.15
+  return Math.min(cap, base + Math.min(c.eye === 0 ? 0.03 : 0.12, c.dupV / 5000))
+}
+function proceedPay(c) {
   c.pay = payFor(c.total, c.def, G.idx); c.adj = PAYADJ; c.pieces = piecesOf(c.pay, c.def.pay); c.due = c.pay - c.total
   const wait = c.def.search ? 2.2 : 0.55
   if (c.def.search) { c.img = c.def.search; say(c, SAY.search, false); G.stats.camLast = { def: c.def, t: SAY.search }; Snd.sfx('fumble') }
@@ -359,7 +424,11 @@ function checkout() {
     if (G.cust !== c || G.ph !== 'pay') return
     if (c.def.search) c.img = c.def.k
     showCarton(c); Snd.sfx('recv')
-    if (c.adj) say(c, SAY.adjust(c.adj), false)
+    if (c.dupN && !c.caught) {
+      // 二度打ちに気づかないまま払う
+      const t = c.eye === 0 ? (c.def.pricey || pick(SAY.pricey)) : SAY.hmm
+      say(c, t, false); G.stats.camLast = { def: c.def, t }
+    } else if (c.adj) say(c, SAY.adjust(c.adj), false)
     later(0.45, () => { if (G.cust === c && G.ph === 'pay') openDrawer(c) })
   })
 }
@@ -368,6 +437,7 @@ function moneyEl(d, small) {
   if (d === 'leaf') { el.className = 'm bn d10000 leaf'; el.innerHTML = `<b style="font-size:23cqw">10000</b><small>${LANG === 'ja' ? '円' : ''}</small>` }
   else if (d >= 1000) { el.className = `m bn d${d}`; el.innerHTML = `<b style="font-size:${d >= 10000 ? 23 : 28}cqw">${d}</b><small>${LANG === 'ja' ? '円' : ''}</small>` }
   else { el.className = `m cn d${d}${d === 50 || d === 5 ? ' h' : ''}`; el.innerHTML = `<b>${d}</b>` }
+  if (G.cust && G.cust.def.wet && typeof d === 'number' && d >= 1000) el.classList.add('wet')
   el.dataset.d = d
   return el
 }
@@ -412,7 +482,6 @@ function openDrawer(c) {
   $('drawer').classList.add('open'); $('drawer').setAttribute('aria-hidden', 'false')
   Snd.sfx('drawer')
   G.lockUntil = CLK + 0.3
-  maybeTutCash()
 }
 function closeDrawer() { $('drawer').classList.remove('open'); $('drawer').setAttribute('aria-hidden', 'true'); Snd.sfx('close') }
 function take(d) {
@@ -473,7 +542,6 @@ function hand() {
   finish(c, given, false)
 }
 // ---------- 終電のあとの行列 ----------
-const RUSH_AT = 52
 function rush() {
   G.rushDone = true
   const r = $('rush'); r.firstChild.textContent = L(UI.rush); r.lastChild.textContent = L(UI.rushSub)
@@ -500,16 +568,21 @@ function finish(c, given, noPay) {
   const exact = noPay || given === c.due
   if (c.wrong) s.wrong++
   if (exact && !noPay) s.changeOk += c.due
-  const perfect = !c.missN && !c.wrong && exact && !noPay
+  const perfect = !c.missN && !c.wrong && !c.caught && exact && !noPay
   if (perfect) s.ok++
   let pts = 100
   // 端数を足してくれた人に、最少の枚数で返せたら少し上乗せ
   if (perfect && c.adj && G.picked.length === (window.reji.plan(c.due) || []).length) { pts += 30; s.smart = (s.smart || 0) + 1 }
   if (c.missN) pts -= 45
+  // 二度打ち: 気づかれなければ得（上限あり）、見つかれば大きく損
+  s.dup += c.dupN || 0
+  if (c.dupN && !c.caught && !noPay) { const g = Math.min(DUP_CAP, Math.round(c.dupV / DUP_DIV)); pts += g; s.dupGain += c.dupV }
+  if (c.caught) { pts -= DUP_FINE; s.dupCaught++ }
+  if (perfect && c.def.luck && !c.caught) { pts += 40; s.luck++; say(c, SAY.luck, false) }
   if (c.wrong) pts -= 35
   if (!exact) pts -= 40
   if (noPay) pts = 0
-  if (perfect && c.mood < 3) { s.combo++; s.maxCombo = Math.max(s.maxCombo, s.combo); pts += 15 * Math.min(s.combo, 8) } else s.combo = 0
+  if (perfect && c.mood < 3) { s.combo++; s.maxCombo = Math.max(s.maxCombo, s.combo); pts += 15 * Math.min(s.combo, 8) } else if (!c.caught) s.combo = 0
   if (c.mood >= 3) { s.angry++; pts -= 20 }
   s.pts += Math.max(-20, pts)
   updateReg()
@@ -561,9 +634,10 @@ function update(dt) {
     // 入る・出る
     if (c.leaving) c.ax = Math.max(-1, c.ax - dt * 3.2)
     else c.ax = Math.max(0, c.ax - dt * 4.5)
+    if (c.def.neck) c.neck += ((CLK < c.lookUntil ? 1 : 0) - c.neck) * Math.min(1, dt * 5)
     // 機嫌
     if (G.st === 'play' && ['scan', 'pay', 'change', 'hand'].includes(G.ph)) {
-      const p = PERSONA[c.def.p], lim = (3.5 + 2.0 * c.items.length) * p.mul * Math.max(0.6, 1 - 0.1 * (G.line - 2))
+      const p = PERSONA[c.def.p], lim = (3.5 + 2.0 * c.items.length) * p.mul * c.pat * Math.max(0.6, 1 - 0.1 * (G.line - 2))
       const el = CLK - c.t0, base = el > lim ? 3 : el > lim * 0.66 ? 2 : el > lim * 0.33 ? 1 : 0
       const m = Math.min(3, base + c.extra)
       if (m > c.mood) {
@@ -604,13 +678,11 @@ function frame(now) {
 // ---------- チュートリアル（最初の1回だけ・ひとことだけ） ----------
 let tutMode = null
 function maybeTutScan() { if (G.tut < 1 && G.idx === 0) { tutMode = 'scan'; const t = $('tut'); t.textContent = L(UI.tutScan); t.hidden = false } }
-function maybeTutCash() { if (G.tut < 2) { tutMode = 'cash'; const t = $('tut'); t.textContent = L(UI.tutCash); t.hidden = false } }
 function hideTut() { tutMode = null; $('tut').hidden = true }
 function tutFrame() {
   if (!tutMode) return
   const t = $('tut')
-  if (tutMode === 'scan') { t.style.left = (LY.W / 2) + 'px'; t.style.top = (LY.cTop + 6) + 'px' }
-  else { const pr = $('picked').getBoundingClientRect(); t.style.left = (LY.W / 2) + 'px'; t.style.top = (pr.top - 34) + 'px' }
+  t.style.left = (LY.W / 2) + 'px'; t.style.top = (LY.cTop + 6) + 'px'
 }
 
 // ---------- 始める・終わる ----------
@@ -686,6 +758,7 @@ function buildSlip(s) {
     r(L(UI.rCust), u(s.served, UI.person)) + r(L(UI.rOk), u(s.ok, UI.person)) +
     r(L(UI.rMiss), `${u(s.missN, UI.items)}${s.missV ? ` (${yen(s.missV)})` : ''}`) + r(L(UI.rWrong), u(s.wrong, UI.times)) +
     (s.caught ? r(L(UI.rCaught), u(s.caught, UI.times)) : '') +
+    (s.dup ? r(L(UI.rDup), u(s.dup, UI.times) + (s.dupCaught ? ` (${L(UI.rDupC)} ${s.dupCaught})` : '')) : '') +
     r(L(UI.rSales), yen(s.sales)) + r(L(UI.rChange), yen(s.changeOk), 'opt') + '<hr>' +
     r(L(UI.actual), yen(s.actual)) + r(L(UI.should), yen(s.should)) +
     `<div class="r big ${s.diff < 0 ? 'neg' : ''}"><span>${L(UI.diff)}</span><b>${(s.diff > 0 ? '+' : '') + yen(s.diff)}</b></div><hr>` +
@@ -705,6 +778,7 @@ function buildCards(s) {
   const d = new Date(), pad = n => String(n).padStart(2, '0')
   $('camC').innerHTML = `<div class="ph" style="background-image:url(img/${k}.webp?v=1)"></div><div class="scan"></div>` +
     `<div class="ct"><span class="rec">REC</span><span>CAM 02</span></div><div class="cb">${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} 00:41:07</div>` +
+    (s.dup ? `<div class="dupt">${esc(L(UI.camDup))} x${s.dup}</div>` : '') +
     `<div class="say">${esc(L(t))}</div>`
 }
 let carI = 0, carDrag = null, carTouched = false
@@ -823,7 +897,8 @@ window.reji = {
   setLeft(sec) { G.t0 = CLK - (DUR - sec) },
   // お釣りの最少の組み合わせ（検証の bot 用。ゲームの画面には出さない）
   plan(due) { const out = []; let r = due; for (const d of DENOMS) { let n = G.D[d] || 0; while (r >= d && n > 0) { out.push(d); r -= d; n-- } } return r === 0 ? out : null },
-  swap(k) { const c = G.cust; if (!c) return; c.def = CUST.find(x => x.k === k); c.img = c.def.k },
+  swap(k) { const c = G.cust; if (!c) return; c.def = CUST.find(x => x.k === k); c.img = c.def.k; c.eye = c.def.eye != null ? c.def.eye : PERSONA[c.def.p].eye },
+  CUST, PERSONA,
   rush, buildCards, carGo, scan: scanItem, checkout, take, untake, hand, inspect, timeUp, score, rankOf,
 }
 

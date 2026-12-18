@@ -11,12 +11,12 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="レジ打ち ― コンビニのレジ打ちゲーム">
 <meta property="og:description" content="商品をピッと通して、お釣りはレジから自分で出す。90秒で何人さばける？最後のレジ締めで1円でもズレたらバレる。">
-<meta property="og:image" content="https://tom3games.com/play/reji-uchi/og.png?v=1">
+<meta property="og:image" content="https://tom3games.com/play/reji-uchi/og.png?v=5">
 <meta property="og:url" content="https://tom3games.com/play/reji-uchi/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="レジ打ち ― コンビニのレジ打ちゲーム">
 <meta name="twitter:description" content="商品をピッと通して、お釣りはレジから自分で出す。最後のレジ締めで1円でもズレたらバレる。">
-<meta name="twitter:image" content="https://tom3games.com/play/reji-uchi/og.png?v=1">
+<meta name="twitter:image" content="https://tom3games.com/play/reji-uchi/og.png?v=5">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2307090a'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle' font-weight='900' fill='%239ff0c8' font-family='monospace'%3E%C2%A5%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -131,7 +131,6 @@ img{-webkit-user-drag:none;user-select:none}
 #vPlay .bk,#vPlay #scanner,#vPlay #items,#vPlay #hud,#vPlay #mood,#vPlay #bubble,#vPlay #carton,#vPlay #tut{pointer-events:none}
 .it{position:absolute;left:0;top:0;pointer-events:auto;touch-action:none;transform-origin:50% 100%;filter:drop-shadow(0 4px 4px rgba(0,0,0,.45));will-change:transform}
 .it.drag{z-index:20;filter:drop-shadow(0 14px 12px rgba(0,0,0,.55))}
-.it.done{pointer-events:none}
 .it.fly{transition:transform .22s cubic-bezier(.3,.7,.4,1)}
 #items .drag{z-index:30}
 .pop{position:fixed;z-index:31;font-family:var(--dot);font-size:18px;color:var(--vfd);text-shadow:0 0 8px rgba(80,255,170,.6),0 2px 0 #000;pointer-events:none;animation:pop .7s ease-out forwards}
@@ -203,6 +202,7 @@ img{-webkit-user-drag:none;user-select:none}
 .picked .m.bn,.recv .m.bn{width:44px}
 .picked .m.cn,.recv .m.cn{width:24px}
 .picked .m.cn.d500,.recv .m.cn.d500{width:27px}
+.m.wet{filter:saturate(.7) brightness(.8) contrast(1.05);box-shadow:0 5px 5px -2px rgba(90,170,220,.7)}
 .recv .m.bn.check{animation:chk .6s ease-in-out}
 @keyframes chk{30%{transform:translateY(-14px) rotate(-8deg) scale(1.4)}70%{transform:translateY(-14px) rotate(6deg) scale(1.4)}}
 .leafPop{position:fixed;z-index:50;pointer-events:none;width:120px;animation:leafF 1.4s ease-in forwards}
@@ -257,6 +257,7 @@ img{-webkit-user-drag:none;user-select:none}
 #camC .rec{color:#ff5a50}
 #camC .rec::before{content:'';display:inline-block;width:.6em;height:.6em;border-radius:50%;background:#ff3b30;margin-right:.4em;animation:recb 1s steps(2) infinite}
 @keyframes recb{50%{opacity:0}}
+#camC .dupt{position:absolute;right:.9em;top:2.6em;padding:.15em .5em;background:rgba(255,59,48,.85);color:#fff;font-weight:900;font-size:.95em;letter-spacing:.06em;border-radius:3px}
 #camC .cb{position:absolute;left:.9em;bottom:4.4em;font-size:1em;text-shadow:0 0 3px #000}
 #camC .say{position:absolute;left:.9em;right:.9em;bottom:1.6em;height:2.6em;display:flex;align-items:center;justify-content:center;text-align:center;font-family:var(--sans);font-weight:900;font-size:1.1em;line-height:1.25;color:#fff}
 @media (prefers-reduced-motion:reduce){#track{transition:none}#camC .rec::before{animation:none}}
@@ -274,8 +275,8 @@ img{-webkit-user-drag:none;user-select:none}
 #slip .rank span{font-family:var(--sans);font-weight:700;font-size:.92em;color:#333}
 #slip .newb{text-align:center;margin-top:.15em}
 #slip .newb span{display:inline-block;transform:rotate(-4deg);border:2px solid #c62f27;color:#c62f27;font-family:var(--sans);font-weight:900;font-size:.92em;padding:1px 6px;border-radius:4px}
-#slip .book{display:flex;gap:2px;justify-content:center;margin-top:.3em;flex-wrap:wrap}
-#slip .book i{width:1.55em;height:1.55em;border-radius:50%;background:#ddd center 12%/180% auto no-repeat;border:1px solid #aaa}
+#slip .book{display:flex;gap:1px;justify-content:center;margin-top:.3em;flex-wrap:wrap}
+#slip .book i{width:1.2em;height:1.2em;border-radius:50%;background:#ddd center 12%/180% auto no-repeat;border:1px solid #aaa}
 #slip .book i.no{background:#cfcfcf}
 #slip .bkt{text-align:center;font-size:.85em;color:#555;margin-top:.3em}
 #slip .opt.off{display:none}
@@ -398,11 +399,11 @@ img{-webkit-user-drag:none;user-select:none}
   },6000);
 })();
 </script>
-<script src="sfx.js?v=4"></script>
-<script src="sound.js?v=4"></script>
-<script src="data.js?v=4"></script>
-<script src="game.js?v=4"></script>
-<script src="support.js?v=3" data-ja="肉まん" data-en="a pork bun" data-ko="찐빵"></script>
+<script src="sfx.js?v=5"></script>
+<script src="sound.js?v=5"></script>
+<script src="data.js?v=5"></script>
+<script src="game.js?v=5"></script>
+<script src="support.js?v=5" data-ja="肉まん" data-en="a pork bun" data-ko="찐빵"></script>
 <script>(function(){var g=document.querySelector('.agRow');if(!g)return;var a=g.firstElementChild,x=g.lastElementChild;function f(){var h=a.offsetHeight;if(h>8&&x.style.width!==h+'px')x.style.width=h+'px'}if(window.ResizeObserver)new ResizeObserver(function(){requestAnimationFrame(f)}).observe(a);f()})()</script>
 </body>
 </html>

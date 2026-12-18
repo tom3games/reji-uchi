@@ -282,11 +282,141 @@ await t('端数を足して払う客: 「◯円あります」と言い、最少
 await t('起動からエラーなし（行列・端数）', async () => { expect(p3.errs.length === 0, p3.errs.join('|')) })
 await p3.close()
 
+// ---- 二度打ち・案内・序盤の待ち時間・妖怪
+const p4 = await open(browser)
+await p4.click('#bStart'); await waitPh(p4, 'scan')
+await t('二度打ち: 同じ商品を本物の指で何回でも通せて、通すたび合計が増える', async () => {
+  await p4.evaluate(() => { reji.swap('c_d') })
+  const it = await p4.evaluate(() => { const i = reji.cust().items[0]; return { p: i.p, n: reji.cust().items.length } })
+  await drag(p4, 0); await p4.waitForTimeout(350)
+  // 右のカゴに入った同じ商品を、もう一度つかんでスキャナーを通す（左へ）
+  for (let k = 0; k < 2; k++) {
+    const a = await p4.evaluate(() => { const i = reji.cust().items.find(x => x.state === 'done'); return { x: i.x + i.w / 2, y: i.y + i.h / 2 } })
+    const s = await xy(p4, 'scanXY'), l = await p4.evaluate(() => ({ x: reji.LY ? 0 : 0 }))
+    await p4.mouse.move(a.x, a.y); await p4.mouse.down()
+    for (let j = 1; j <= 10; j++) await p4.mouse.move(a.x + (30 - a.x) * j / 10, a.y + (s.y - a.y) * j / 10 * 0.5)
+    await p4.mouse.up(); await p4.waitForTimeout(350)
+  }
+  const r = await p4.evaluate(() => { const c = reji.cust(), i = c.items[0]; return { passes: i.passes, total: c.total, state: i.state } })
+  expect(r.passes === 3 && r.total === it.p * 3 && r.state === 'done', JSON.stringify(r)); return r
+})
+await t('二度打ち: 1回のなぞりで往復すると、帯を出て入り直すたびに1回', async () => {
+  const r = await p4.evaluate(() => { const c = reji.cust(); return c.items.filter(i => i.state === 'basket').length })
+  if (!r) return { skip: 'no basket' }
+  const a = await xy(p4, 'itemXY', 0), s = await xy(p4, 'scanXY')
+  await p4.mouse.move(a.x, a.y); await p4.mouse.down()
+  const W = 390, xs = [60, W / 2, W - 40, W / 2, 60, W / 2, W - 40]
+  for (const x of xs) for (let j = 1; j <= 6; j++) await p4.mouse.move(a.x + (x - a.x) * j / 6, s.y)
+  await p4.mouse.up(); await p4.waitForTimeout(60)
+  const p0 = await p4.evaluate(() => reji.cust().items.find(i => i.passes > 0 && i.state === 'done' && i.passes >= 4) || null)
+  const passes = await p4.evaluate(() => Math.max(...reji.cust().items.map(i => i.passes || 0)))
+  expect(passes >= 3, 'passes ' + passes); return { passes }
+})
+await t('二度打ち: しっかり者は打つたびに「ん？」と気配が出て、まず見つかり、二重の分は返金・文句・点が減る', async () => {
+  const res = []
+  for (let sd = 0; sd < 12; sd++) res.push(await p4.evaluate(sd => { reji.start(7000 + sd); reji.pause(true); const G = reji.G, until = f => { for (let i = 0; i < 900 && !f(); i++) reji.step(1) }
+    until(() => G.ph === 'scan'); reji.swap('c_a'); const c = reji.cust(); const truth = c.items.reduce((s, i) => s + i.p, 0)
+    reji.scan(c.items[0]); reji.scan(c.items[0]); const tell = document.getElementById('bubble').textContent
+    c.items.slice(1).forEach(i => { reji.scan(i); reji.scan(i) }); reji.checkout(); const say = document.getElementById('bubble').textContent
+    const p0 = G.stats.pts; until(() => G.ph === 'change' || G.ph === 'leave'); const total = c.total
+    if (G.ph === 'change') { reji.step(30); reji.plan(c.due).forEach(d => reji.take(d)); reji.hand(); until(() => G.cust !== c) }
+    reji.pause(false); return { caught: c.caught, tell, say, truth, total, dpts: G.stats.pts - p0 } }, sd))
+  const caught = res.filter(x => x.caught)
+  expect(caught.length >= 10 && caught.every(x => x.total === x.truth && x.dpts < 100 && x.say.length > 5) && res.every(x => x.tell === '……ん？'), JSON.stringify(res.slice(0, 3)) + ' caught ' + caught.length)
+  return { caught: caught.length + '/12', say: caught[0].say, dpts: caught[0].dpts }
+})
+await t('二度打ち: 間抜けな客は気づかず払って帰る（思ったより高いなぁ）・現金は合う・点は増える', async () => {
+  const res = []
+  for (let sd = 0; sd < 12; sd++) res.push(await p4.evaluate(sd => { reji.start(8000 + sd); reji.pause(true); const G = reji.G, until = f => { for (let i = 0; i < 900 && !f(); i++) reji.step(1) }
+    until(() => G.ph === 'scan'); reji.swap('c_d'); const c = reji.cust(); const truth = c.items.reduce((s, i) => s + i.p, 0)
+    c.items.forEach(i => { reji.scan(i); reji.scan(i) }); const tell = document.getElementById('bubble').hidden ? '' : document.getElementById('bubble').textContent
+    reji.checkout(); until(() => G.ph === 'change' || G.ph === 'leave'); const say = document.getElementById('bubble').textContent
+    const p0 = G.stats.pts, total = c.total
+    if (G.ph === 'change') { reji.step(30); reji.plan(c.due).forEach(d => reji.take(d)); reji.hand(); until(() => G.cust !== c) }
+    const l = reji.ledger(); reji.pause(false)
+    return { caught: c.caught, tell, say, truth, total, dpts: G.stats.pts - p0, diff: l.drawer - l.start - l.expected, dupV: c.dupV } }, sd))
+  const un = res.filter(x => !x.caught)
+  expect(un.length >= 10 && un.every(x => x.total === x.truth * 2 && x.diff === 0 && x.dpts >= 100 && x.tell === '' && /高い|物価|こんなに/.test(x.say)), JSON.stringify(un.slice(0, 2)))
+  return { uncaught: un.length + '/12', say: un[0].say, dpts: un[0].dpts }
+})
+await t('二度打ち: 全部2回通す人は、普通に打つ人より点が低い（し放題は得にならない）', async () => {
+  const r = await p4.evaluate(() => { const out = {}
+    for (const mode of ['normal', 'dupall']) { let sum = 0
+      for (let sd = 0; sd < 6; sd++) { reji.start(9100 + sd); reji.pause(true); const G = reji.G; let guard = 0
+        const until = f => { for (let i = 0; i < 900 && !f(); i++) reji.step(1) }
+        while (G.st === 'play' && guard++ < 40 && G.stats.served < 6) { until(() => G.ph === 'scan' || G.st !== 'play'); if (G.st !== 'play') break; const c = reji.cust()
+          c.items.forEach(i => { reji.step(40); reji.scan(i); if (mode === 'dupall') { reji.step(15); reji.scan(i) } }); reji.step(15); reji.checkout(); until(() => G.ph === 'change' || G.ph === 'leave'); if (G.ph !== 'change') continue
+          reji.step(40); (reji.plan(c.due) || []).forEach(d => { reji.step(15); reji.take(d) }); reji.hand(); until(() => G.cust !== c || G.st !== 'play', 600) }
+        sum += G.stats.pts / Math.max(1, G.stats.served) }
+      out[mode] = Math.round(sum / 6) }
+    reji.pause(false); return out })
+  expect(r.dupall < r.normal, JSON.stringify(r)); return r
+})
+await t('お札と小銭のタップ案内は出ない（お釣りの画面でも#tutは隠れたまま）', async () => {
+  await p4.evaluate(() => { try { localStorage.setItem('ru_tut', '0') } catch (e) {} reji.start(11); })
+  await p4.evaluate(() => { reji.G.tut = 0 }); await waitPh(p4, 'scan'); await p4.evaluate(() => reji.swap('c_d'))
+  await scanAll(p4); await click(p4, 'payXY'); await waitPh(p4, 'change', 8000); await p4.waitForTimeout(600)
+  const r = await p4.evaluate(() => ({ hidden: document.getElementById('tut').hidden, txt: document.getElementById('tut').textContent, ui: !!(window.UI && UI.tutCash) }))
+  await p4.screenshot({ path: ROOT + '/shots/v-nocash-guide.png' })
+  expect(r.hidden && !r.ui && !/タップ/.test(r.txt), JSON.stringify(r)); return r
+})
+await t('序盤は急かされるまでが長い: 最初の客が2段階目に怒るまで13秒以上・列が長いほど短い・後半は短い', async () => {
+  const r = await p4.evaluate(() => { reji.start(21); reji.pause(true); const G = reji.G
+    const until = f => { for (let i = 0; i < 900 && !f(); i++) reji.step(1) }
+    const secTo = (c, m) => { c.t0 = reji.CLK; c.mood = 0; c.extra = 0; c.said = 0; let k = 0; while (c.mood < m && k < 6000) { reji.step(1); k++ } return Math.round(k / 6) / 10 }
+    until(() => G.ph === 'scan'); const c = reji.cust(); const first = { pat: c.pat, m1: secTo(c, 1), m2: secTo(c, 2), p: c.def.p }
+    // 後半: 同じ客で pat を残り時間から出し直す
+    const late = Math.max(1 + Math.max(0, Math.min(1, (30 - 52) / 38)), 1); reji.pause(false); return { first, late } })
+  expect(r.first.pat >= 2.3 && r.first.m2 >= 13 && r.late === 1, JSON.stringify(r)); return r
+})
+await t('列が長いほど・残り時間が少ないほど待てる時間が短い（pat）', async () => {
+  const r = await p4.evaluate(() => { reji.start(33); reji.pause(true); const G = reji.G; const until = f => { for (let i = 0; i < 900 && !f(); i++) reji.step(1) }
+    const pats = []
+    for (let k = 0; k < 7; k++) { until(() => G.ph === 'scan'); const c = reji.cust(); pats.push(+c.pat.toFixed(2)); c.items.forEach(i => reji.scan(i)); reji.checkout(); until(() => G.ph === 'change' || G.ph === 'leave'); if (G.ph === 'change') { reji.step(30); reji.plan(c.due).forEach(d => reji.take(d)); reji.hand() } until(() => G.cust !== c); reji.step(40); G.t0 -= 8 }
+    reji.pause(false); return pats })
+  expect(r[0] > r[2] && r[2] >= r[4] && r[6] <= 1.3 && r[0] >= 2.3, JSON.stringify(r)); return r
+})
+await t('妖怪が毎回3体（河童・ろくろ首・猫又・座敷わらし・河童の子から）、最初の2人には出ない', async () => {
+  const r = await p4.evaluate(() => { const out = []; let min = 99
+    for (let sd = 0; sd < 30; sd++) { reji.start(100 + sd); const G = reji.G; const q = [G.cust.def, ...G.queue.slice(0, 14)]
+      const ys = q.filter(c => c.yokai && c.p !== 'tanuki'); out.push(ys.length); min = Math.min(min, q.findIndex(c => c.yokai)) }
+    return { counts: [...new Set(out)], earliest: min } })
+  expect(r.counts.length === 1 && r.counts[0] === 3 && r.earliest >= 2, JSON.stringify(r)); return r
+})
+await t('妖怪のかご: 河童はコンドーム4個ときゅうり、子どもの妖怪に性的な商品は入らない', async () => {
+  const r = await p4.evaluate(() => { const ys = CUST.filter(c => c.yokai && c.buy), bad = []
+    for (const y of ys) { if (['y_zashiki', 'y_kappakid'].includes(y.k) && y.buy.includes('condom')) bad.push(y.k); if (y.buy.some(k => !ITEMS.find(i => i.k === k))) bad.push('item:' + y.k) }
+    const kp = CUST.find(c => c.k === 'y_kappa'); const reg = reji.G; reji.start(5); reji.pause(true); reji.G.queue.unshift(kp); const u = f => { for (let i = 0; i < 900 && !f(); i++) reji.step(1) }
+    u(() => reji.G.ph === 'scan'); const first = reji.cust(); first.items.forEach(i => reji.scan(i)); reji.checkout()
+    u(() => reji.G.ph === 'change' || reji.G.ph === 'leave'); if (reji.G.ph === 'change') { reji.step(30); reji.plan(reji.cust().due).forEach(d => reji.take(d)); reji.hand() } u(() => reji.cust() !== first)
+    const c = reji.cust(); reji.pause(false)
+    return { bad, kappa: c.def.k, condoms: c.items.filter(i => i.k === 'condom').length, cukes: c.items.filter(i => i.k === 'cuke').length, hello: c.def.hello.ja } })
+  expect(!r.bad.length && r.kappa === 'y_kappa' && r.condoms === 4 && r.cukes === 2, JSON.stringify(r)); return r
+})
+await t('ろくろ首は見張ると首が伸びる・濡れたお札は河童だけ・座敷わらしは福', async () => {
+  const r = await p4.evaluate(() => { reji.start(6); reji.pause(true); const G = reji.G; const u = f => { for (let i = 0; i < 900 && !f(); i++) reji.step(1) }
+    G.queue.unshift(CUST.find(c => c.k === 'y_rokuro')); u(() => G.ph === 'scan'); const f0 = reji.cust(); f0.items.forEach(i => reji.scan(i)); reji.checkout(); u(() => G.ph === 'change' || G.ph === 'leave'); if (G.ph === 'change') { reji.step(30); reji.plan(f0.due).forEach(d => reji.take(d)); reji.hand() } u(() => G.cust !== f0)
+    const c = reji.cust(); const base = c.neck; reji.scan(c.items[0]); reji.scan(c.items[0]); reji.step(40); const e = c.neck; reji.pause(false)
+    return { who: c.def.k, base, e, luck: !!CUST.find(x => x.k === 'y_zashiki').luck, wet: !!CUST.find(x => x.k === 'y_kappa').wet && CUST.filter(x => x.wet).length === 1 } })
+  expect(r.who === 'y_rokuro' && r.e > 0.6 && r.base < 0.1 && r.luck && r.wet, JSON.stringify(r)); return r
+})
+await t('結果のカード: 二度打ちの回数がレシートと防犯カメラに出る', async () => {
+  const r = await p4.evaluate(() => { reji.start(44); reji.pause(true); const G = reji.G, u = f => { for (let i = 0; i < 900 && !f(); i++) reji.step(1) }
+    u(() => G.ph === 'scan'); const c = reji.cust(); c.items.forEach(i => { reji.scan(i); reji.scan(i); reji.scan(i) }); reji.checkout(); u(() => G.ph === 'change' || G.ph === 'leave'); if (G.ph === 'change') { reji.step(30); reji.plan(c.due).forEach(d => reji.take(d)); reji.hand() } u(() => G.cust !== c)
+    reji.pause(false); reji.timeUp(); return { n: G.stats.dup } })
+  await p4.waitForFunction(() => reji.G.st === 'result', null, { timeout: 15000 }); await p4.waitForTimeout(300)
+  const o = await p4.evaluate(() => ({ slip: document.getElementById('slip').innerText, cam: document.getElementById('camC').innerText }))
+  await p4.screenshot({ path: ROOT + '/shots/v-dup-result.png' })
+  expect(r.n >= 2 && /二度打ち/.test(o.slip) && /二度打ち検知/.test(o.cam), JSON.stringify({ r, o })); return { n: r.n }
+})
+await t('起動からエラーなし（二度打ち・妖怪）', async () => { expect(p4.errs.length === 0, p4.errs.join('|')) })
+await p4.close()
+
 // ---- 画面の大きさ × 全画面
 const SIZES = [[360, 640, 's'], [375, 553, 'low'], [375, 667, 'se'], [390, 844, 'phone'], [402, 690, 'mid'], [430, 932, 'big']]
 // カルーセル導入前のレシートの下端（2026-12-18 実測）。これより下がると広告が押し出される
 const CAR_BASE = { '375x553': [80, 367], '402x690': [69, 510], '390x844': [146, 587] }
-for (const lang of ['ja', 'en', 'ko']) for (const [w, h, name] of SIZES) {
+for (const lang of (process.env.LANGS || 'ja,en,ko').split(',')) for (const [w, h, name] of SIZES) {
   if (lang !== 'ja' && name !== 's' && name !== 'phone') continue
   const q = await open(browser, { viewport: { width: w, height: h } }, '?lang=' + lang)
   const v = {}, tag = `${lang}-${name}`

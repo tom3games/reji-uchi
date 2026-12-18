@@ -21,6 +21,11 @@ window.ITEMS = [
   { k: 'gyoza', p: 348, sz: 1.0, lv: 2, n: T('冷凍ぎょうざ', 'Frozen gyoza', '냉동 만두') },
   { k: 'tissue', p: 198, sz: 1.02, lv: 2, n: T('ティッシュ', 'Tissues', '티슈') },
   { k: 'umbrella', p: 770, sz: 1.3, lv: 2, n: T('ビニール傘', 'Plastic umbrella', '비닐우산') },
+  // 妖怪のかごにだけ入る（lv 99 は普通の客のかごに出ない）
+  { k: 'condom', p: 498, sz: 0.82, lv: 99, n: T('コンドーム', 'Condoms', '콘돔') },
+  { k: 'cuke', p: 98, sz: 1.15, lv: 99, n: T('きゅうり', 'Cucumber', '오이') },
+  { k: 'shippu', p: 598, sz: 1.0, lv: 99, n: T('首用しっぷ', 'Neck patches', '목 파스') },
+  { k: 'catcan', p: 128, sz: 0.76, lv: 99, n: T('ねこ缶', 'Cat food', '고양이 캔') },
 ]
 
 // お金（円）
@@ -30,13 +35,19 @@ window.START_DRAWER = { 10000: 0, 5000: 2, 1000: 25, 500: 16, 100: 50, 50: 20, 1
 
 // 客の性格。mul は待てる時間の倍率、honest は多く渡されたら返す、notice は少なく渡されたら気づく
 window.PERSONA = {
-  rush: { mul: 0.72, honest: false, notice: true },
-  angry: { mul: 0.88, honest: false, notice: true },
-  plain: { mul: 1.1, honest: true, notice: true },
-  kind: { mul: 1.6, honest: true, notice: false },
-  coins: { mul: 2.1, honest: true, notice: false },
-  tanuki: { mul: 1.3, honest: false, notice: true },
+  rush: { mul: 0.72, honest: false, notice: true, eye: 1 },
+  angry: { mul: 0.88, honest: false, notice: true, eye: 2 },
+  plain: { mul: 1.1, honest: true, notice: true, eye: 2 },
+  kind: { mul: 1.6, honest: true, notice: false, eye: 0 },
+  coins: { mul: 2.1, honest: true, notice: false, eye: 0 },
+  tanuki: { mul: 1.3, honest: false, notice: true, eye: 1 },
+  kappa: { mul: 1.4, honest: true, notice: false, eye: 0 },
+  rokuro: { mul: 1.1, honest: false, notice: true, eye: 2 },
+  tama: { mul: 1.3, honest: false, notice: false, eye: 1 },
+  zashiki: { mul: 1.9, honest: true, notice: false, eye: 0 },
+  kappakid: { mul: 1.5, honest: true, notice: true, eye: 1 },
 }
+// eye は二度打ちに気づく目: 2 しっかり者（打つたびに気配が出て、まず見つかる）/ 1 ふつう（2回目の二度打ちで気配・たまに気づく）/ 0 間抜け（まず気づかない）
 
 // 客。絵は img/<k>.webp、angry は怒った顔、search は小銭を探す顔。v は声の組（snd/v_<v>_*.mp3）。pay は払い方のくせ
 window.CUST = [
@@ -51,7 +62,13 @@ window.CUST = [
   { k: 'c_l', angry: 'c_l_x', p: 'rush', v: 'fmid', pay: 'mid', name: T('電話中のお姉さん', 'Woman on the phone', '통화 중인 언니') },
   { k: 'n_babyface', p: 'plain', v: 'mmid', pay: 'adjust', name: T('ふつうのお兄さん', 'Regular guy', '평범한 형') },
   { k: 'c_f', p: 'plain', v: 'fyoung', pay: 'adjust', name: T('エコバッグの学生', 'Eco-bag student', '에코백 학생') },
-  { k: 'y_tanuki', p: 'tanuki', v: 'tanuki', pay: 'leaf', name: T('たぬき', 'Tanuki', '너구리') },
+  { k: 'y_tanuki', p: 'tanuki', v: 'tanuki', pay: 'leaf', yokai: true, name: T('たぬき', 'Tanuki', '너구리') },
+  // 妖怪。buy はかごの中身（笑える組み合わせ）。hello は来た時のひとこと。pricey は二度打ちに気づかず払う時のひとこと
+  { k: 'y_kappa', p: 'kappa', v: 'mold', pay: 'wet', wet: true, yokai: true, buy: ['condom', 'condom', 'condom', 'condom', 'cuke', 'cuke'], hello: T('今夜は川で集まりがあってのう', 'Big gathering at the river tonight.', '오늘 밤 강가에서 모임이 있거든'), pricey: T('ゴムは高いのう……', 'These things sure are pricey...', '이게 이렇게 비싸구먼...'), name: T('ゴムを買い込む河童', 'Kappa stocking up on condoms', '콘돔을 쓸어 담는 갓파') },
+  { k: 'y_rokuro', p: 'rokuro', v: 'fmid', pay: 'mid', neck: true, yokai: true, buy: ['shippu', 'shippu', 'shippu', 'tea'], hello: T('首が凝ってねぇ……', 'My neck is so stiff...', '목이 너무 뻐근해서……'), name: T('首が凝るろくろ首', 'Rokurokubi with a stiff neck', '목이 뻐근한 로쿠로쿠비') },
+  { k: 'y_tama', p: 'tama', v: 'fold', pay: 'exact', yokai: true, buy: ['catcan', 'catcan', 'catcan', 'catcan', 'catcan', 'catcan'], hello: T('猫缶、ぜんぶ頂戴にゃ', 'Gimme all the cat food, nya.', '고양이 캔, 전부 줘라옹'), pricey: T('にゃ？ ちょっと高いにゃ', 'Nya? That\'s a bit steep.', '냥? 좀 비싸다냥'), name: T('猫缶を買い占める猫又', 'Nekomata buying every cat can', '고양이 캔을 싹쓸이하는 네코마타') },
+  { k: 'y_zashiki', p: 'zashiki', v: 'fyoung', pay: 'coins', luck: true, yokai: true, buy: ['choco', 'choco', 'pudding', 'melonpan', 'ice'], hello: T('あまいの、いっぱい', 'Lots of sweet stuff, please.', '단 거 많이 주세요'), pricey: T('おこづかい、たりるかな……', 'Is my allowance enough...', '용돈이 모자라지 않을까……'), name: T('おやつを買う座敷わらし', 'Zashiki-warashi buying snacks', '간식을 사는 자시키와라시') },
+  { k: 'y_kappakid', p: 'kappakid', v: 'mmid', pay: 'exact', yokai: true, buy: ['cuke', 'cuke', 'cuke', 'tea', 'banana'], hello: T('かっぱごっこ、してます！', 'I\'m playing kappa!', '갓파 놀이 중이에요!'), pricey: T('あれ、おこづかいがたりないかも', 'Hm, I might be short...', '어, 용돈이 모자랄지도'), name: T('かっぱごっこの子', 'Kid playing kappa', '갓파 놀이 하는 아이') },
 ]
 
 // 吹き出し（イライラ・怒り）
@@ -62,7 +79,27 @@ window.LINES = {
   kind: { m2: [T('ゆっくりで大丈夫ですよ', 'Take your time.', '천천히 하셔도 돼요')], m3: [T('……あの、大丈夫ですか？', '...Um, are you okay?', '……저기, 괜찮으세요?')] },
   coins: { m2: [T('ゆっくりでいいのよ', 'No rush, dear.', '천천히 해도 돼')], m3: [T('若い人は大変ねぇ', 'You young folks work so hard.', '젊은 사람은 고생이네')] },
   tanuki: { m2: [T('早くするポン', 'Hurry up, pon.', '빨리 해라 퐁')], m3: [T('化けの皮がはがれるポン！', 'My disguise is slipping, pon!', '변신이 풀린다 퐁!')] },
+  kappa: { m2: [T('皿がかわいてきたわい', 'My dish is drying out.', '접시가 말라 간다')], m3: [T('干からびてしまうわい！', 'I\'ll dry up!', '말라 버리겠구먼!')] },
+  rokuro: { m2: [T('……首が疲れてきたわ', '...My neck is getting tired.', '……목이 피곤해졌어요')], m3: [T('首が三周しちゃうわよ！', 'My neck will wrap around three times!', '목이 세 바퀴 돌겠어요!')] },
+  tama: { m2: [T('まだかにゃ', 'Are we done, nya?', '아직이냥')], m3: [T('爪とぐにゃ！', 'Claws out, nya!', '발톱 간다냥!')] },
+  zashiki: { m2: [T('……まだ？', '...Not yet?', '……아직?')], m3: [T('ふぇ……おそいよぉ', 'Aww... so slow...', '으앙……느려……')] },
+  kappakid: { m2: [T('あの、まだですか？', 'Um, is it ready yet?', '저기, 아직이에요?')], m3: [T('おうちに帰る時間が！', 'I have to get home!', '집에 갈 시간이!')] },
 }
+// 二度打ちが見つかった時の文句（性格ごと）
+window.CATCH = {
+  rush: T('ちょっと、同じの二回通してない？', 'Hey, did you scan that twice?', '저기, 같은 거 두 번 찍지 않았어요?'),
+  angry: T('おい！二重に打ってんじゃねぇか！', 'Hey! You rang that up twice!', '야! 두 번 찍었잖아!'),
+  plain: T('すみません、同じ商品が二重になってませんか？', 'Excuse me, is that item on there twice?', '저기, 같은 상품이 두 번 찍힌 것 같은데요?'),
+  tanuki: T('同じものが二回鳴ったポン！', 'That beeped twice, pon!', '같은 게 두 번 울렸다 퐁!'),
+  rokuro: T('首を伸ばして見てたのよ。二回鳴ったわよね？', 'I stretched my neck to watch. That beeped twice.', '목을 빼고 봤어요. 두 번 울렸죠?'),
+  tama: T('にゃ！ 同じ缶を二回ピッてしたにゃ！', 'Nya! You beeped the same can twice!', '냥! 같은 캔을 두 번 찍었다냥!'),
+  kappakid: T('あの、それさっきも鳴ったよ……？', 'Um, that already beeped before...?', '저기, 그거 아까도 울렸는데요……?'),
+  kind: T('あの……同じの、二回鳴りました？', 'Um... did that beep twice?', '저기……같은 거 두 번 울렸나요?'),
+  coins: T('あらぁ、二回鳴ったわよ？', 'Oh dear, that beeped twice.', '어머, 두 번 울렸는데?'),
+  kappa: T('同じゴムが二回鳴ったぞ！', 'That one beeped twice!', '같은 게 두 번 울렸소!'),
+  zashiki: T('それ、さっきも……', 'That one, before too...', '그거, 아까도……'),
+}
+
 window.SAY = {
   search: T('小銭があったはずなんだけど……', 'I know I had some coins...', '동전이 있었을 텐데……'),
   over: T('あの、お釣り多いですよ', 'Um, that\'s too much change.', '저기, 거스름돈이 많은데요'),
@@ -72,6 +109,15 @@ window.SAY = {
   leaf: T('ポ、ポン!?', 'P-pon?!', '퐁, 퐁!?'),
   adjust: n => T(`${n}円あります`, `I've got the ${n} yen.`, `${n}엔 있어요`),
   checkReal: T('本物ですけど？', 'It\'s real, you know.', '진짜거든요?'),
+  // 二度打ちの気配（見つかる前の手がかり）: しっかり者は打つたびに sus1 → sus2、ふつうの人は2回目の二度打ちで huh
+  sus1: T('……ん？', '...Hm?', '……응?'),
+  sus2: T('今、同じのが二回鳴らなかった？', 'Did the same one just beep twice?', '방금 같은 게 두 번 울리지 않았어요?'),
+  huh: T('あれ？', 'Huh?', '어?'),
+  hmm: T('……こんなもんか', '...Guess that\'s right.', '……이 정도인가'),
+  // 気づかない人が払いながら言う
+  pricey: [T('思ったより高いなぁ', 'Pricier than I thought...', '생각보다 비싸네……'), T('最近は物価がなぁ', 'Prices these days, huh.', '요즘 물가가 참……'), T('こんなにしたっけ？', 'Was it this much?', '이렇게 비쌌나?')],
+  luck: T('ふふ、いいこと あるよ', 'Heehee, good things are coming.', '후후, 좋은 일 있을 거야'),
+  refund: T('二重の分を返金', 'Double charge refunded', '중복 금액 환불'),
 }
 
 window.RANKS = [
@@ -148,5 +194,7 @@ window.UI = {
   rush: T('終電が出た', 'LAST TRAIN GONE', '막차 끊김'),
   rushSub: T('行列が来る', 'Here comes the line', '줄이 밀려온다'),
   line: T('列', 'Line', '줄'),
-  tutCash: T('お札と小銭をタップ', 'Tap bills and coins', '지폐와 동전을 탭'),
+  rDup: T('二度打ち', 'Double scans', '중복 스캔'),
+  rDupC: T('バレた', 'caught', '들킴'),
+  camDup: T('二度打ち検知', 'DOUBLE SCAN', '중복 스캔 감지'),
 }

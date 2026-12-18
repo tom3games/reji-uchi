@@ -18,11 +18,16 @@ const BOTS = {
   rush: { item: 0.6, think: 0.7, piece: 0.35, skip: 0.3, err: 0.1, inspect: 0 },
   // 雑なお釣り: 1円玉・5円玉を省いて渡す
   sloppy: { item: 0.8, think: 0.9, piece: 0.4, skip: 0, err: 0, cut: true, inspect: 0 },
+  // 二度打ち: pro と同じ腕で、dup=1 なら全部の商品を2回、dup=2 なら見た目で間抜けそうな客（eye 0）にだけ2回、dup=4 なら全部4回
+  dupall: { item: 0.6, think: 0.8, piece: 0.32, skip: 0, err: 0, inspect: 0.9, dup: 1 },
+  dupsmart: { item: 0.6, think: 0.8, piece: 0.32, skip: 0, err: 0, inspect: 0.9, dup: 2 },
+  dupmax: { item: 0.6, think: 0.8, piece: 0.32, skip: 0, err: 0, inspect: 0.9, dup: 4 },
   // 会計だけ連打
   mash: { item: 0, think: 0.5, piece: 0.4, skip: 1, all: true, err: 0, inspect: 0 },
 }
 const out = {}
 for (const [name, B] of Object.entries(BOTS)) {
+  if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) continue
   const rows = []
   for (let k = 0; k < N; k++) {
     rows.push(await p.evaluate(async ([B, sd]) => {
@@ -36,7 +41,7 @@ for (const [name, B] of Object.entries(BOTS)) {
         until(() => G.ph === 'scan' || G.st !== 'play'); if (G.st !== 'play') break
         const c = G.cust, items = c.items.slice()
         const skipLast = !B.all && r() < B.skip
-        for (let i = 0; i < items.length; i++) { if (B.all) break; if (skipLast && i === items.length - 1) break; wait(B.item); if (G.st !== 'play') break; R.scan(items[i]) }
+        for (let i = 0; i < items.length; i++) { if (B.all) break; if (skipLast && i === items.length - 1) break; wait(B.item); if (G.st !== 'play') break; R.scan(items[i]); const extra = B.dup === 1 ? 1 : B.dup === 2 ? (c.eye === 0 ? 1 : 0) : B.dup === 4 ? 3 : 0; for (let e = 0; e < extra; e++) { wait(0.3); R.scan(items[i]) } }
         if (G.st !== 'play') break
         wait(0.3); R.checkout()
         until(() => G.ph === 'change' || G.ph === 'leave' || G.st !== 'play'); if (G.st !== 'play') break
@@ -54,13 +59,13 @@ for (const [name, B] of Object.entries(BOTS)) {
         until(() => G.cust !== c || G.st !== 'play', 400)
       }
       until(() => G.st === 'result', 2000)
-      const s = G.stats; return { score: s.score, rank: s.rank && s.rank.t.ja, served: s.served, ok: s.ok, diff: s.diff, miss: s.missN, wrong: s.wrong, caught: s.caught, leaves: s.leaves }
+      const s = G.stats; return { score: s.score, rank: s.rank && s.rank.t.ja, served: s.served, ok: s.ok, diff: s.diff, miss: s.missN, wrong: s.wrong, caught: s.caught, leaves: s.leaves, gain: s.dupGain, dup: s.dup, dupCaught: s.dupCaught }
     }, [B, 1000 + k]))
   }
   rows.sort((a, b) => a.score - b.score)
   const med = rows[rows.length >> 1], ranks = {}
   rows.forEach(r => ranks[r.rank] = (ranks[r.rank] || 0) + 1)
-  out[name] = { min: rows[0].score, med: med.score, max: rows.at(-1).score, served: med.served, ok: med.ok, diff: med.diff, ranks }
+  const gm = Math.round(rows.reduce((a, r) => a + (r.gain || 0), 0) / rows.length); const mean = Math.round(rows.reduce((a, r) => a + r.score, 0) / rows.length); out[name] = { gm, mean, dup: med.dup, dupCaught: med.dupCaught, min: rows[0].score, med: med.score, max: rows.at(-1).score, served: med.served, ok: med.ok, diff: med.diff, ranks }
   console.log(name.padEnd(8), JSON.stringify(out[name]))
 }
 await b.close(); server.kill()
