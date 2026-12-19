@@ -835,7 +835,7 @@ function share() {
   const s = G.stats; if (!s) return
   const txt = `${L(UI.shareA)}\n${L(UI.rCust)} ${s.served}${L(UI.person)} / ${L(UI.diff)} ${(s.diff > 0 ? '+' : '') + yen(s.diff)}\n${L(s.rank.t)}\n${UI.hashtag}`
   const url = 'https://tom3games.com/play/reji-uchi/'
-  window.open('https://x.com/intent/post?text=' + encodeURIComponent(txt) + '&url=' + encodeURIComponent(url), '_blank', 'noopener')
+  window.open('https://x.com/intent/post?text=' + encodeURIComponent(((t, c) => /\n#[^\n]*$/.test(t) ? t.replace(/\n(#[^\n]*)$/, '\n' + c + '\n$1') : t + '\n' + c)(txt, ({ ja: '作', ko: '제작' }[(document.documentElement.lang || '').slice(0, 2)] || 'by') + ' @ktomo_dev')) + '&url=' + encodeURIComponent(url), '_blank', 'noopener')
 }
 
 // ---------- 言語・音・遊び方 ----------
