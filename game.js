@@ -3,7 +3,7 @@
 'use strict'
 window.__jsUp = true
 const $ = id => document.getElementById(id)
-const DUR = 90
+const DUR = 100
 const RUSH_AT = 52
 const DUP_CAP = 100, DUP_DIV = 4, DUP_FINE = 70
 const qs = new URLSearchParams(location.search)
